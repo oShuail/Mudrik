@@ -1,0 +1,3 @@
+participant_id,group,date,minutes_to_first_proposal,must_haves_total,must_haves_missing,revision_rounds,sus_1,sus_2,sus_3,sus_4,sus_5,sus_6,sus_7,sus_8,sus_9,sus_10,sus_score,quote_consent,notes
+P01,mudrik,,,,,,,,,,,,,,,,,no,
+P02,baseline,,,,,,,,,,,,,,,,,no,

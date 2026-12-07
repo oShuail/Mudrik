@@ -1,0 +1,22 @@
+# 6.3 backend on Render (Blueprint: New > Blueprint > this repo). The frontend goes on Vercel
+# (root directory: frontend). Secrets are set in the Render dashboard (sync: false), never here.
+services:
+  - type: web
+    name: mudrik-api
+    runtime: docker
+    dockerfilePath: backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: MUDRIK_ENV
+        value: production
+      - key: MUDRIK_SECRET
+        generateValue: true
+      - key: MUDRIK_COMPANY_USERS      # email:password:demo-studio
+        sync: false
+      - key: FRONTEND_ORIGIN           # the Vercel URL, e.g. https://mudrik.vercel.app
+        sync: false
+      - key: MUDRIK_LLM_PROVIDER
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false

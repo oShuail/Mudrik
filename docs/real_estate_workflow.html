@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مدرك للمكاتب الهندسية</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Noto+Kufi+Arabic:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F3F5F2; --sheet:#FFFFFF; --ink:#1F2A33; --soft:#56636C; --grid:#D6DED9; --rule:#B9C4BF;
+  --client:#A86B12; --client-bg:#F6ECDB;
+  --mudrik:#1D6A64; --mudrik-bg:#DDEDEA;
+  --office:#394C8A; --office-bg:#E3E7F4;
+  --warn:#A23B2A; --warn-bg:#F6E1DC; --ok:#2C6B3A;
+  --kufi:"Noto Kufi Arabic", "IBM Plex Sans Arabic", sans-serif;
+  --body:"IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#141B20; --sheet:#1B242B; --ink:#E6ECEA; --soft:#A3B0B6; --grid:#2A363E; --rule:#3B4A53;
+    --client:#E0A54A; --client-bg:#3A2C16; --mudrik:#5FC1B6; --mudrik-bg:#163431;
+    --office:#93A6E8; --office-bg:#212B47; --warn:#F08B76; --warn-bg:#3F211B; --ok:#7CCB8B;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#141B20; --sheet:#1B242B; --ink:#E6ECEA; --soft:#A3B0B6; --grid:#2A363E; --rule:#3B4A53;
+  --client:#E0A54A; --client-bg:#3A2C16; --mudrik:#5FC1B6; --mudrik-bg:#163431;
+  --office:#93A6E8; --office-bg:#212B47; --warn:#F08B76; --warn-bg:#3F211B; --ok:#7CCB8B;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:56px}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.75;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:32px 32px;background-attachment:fixed}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+h1,h2,h3{font-family:var(--kufi);line-height:1.45;margin:0}
+h2{font-size:clamp(1.4rem,3vw,1.9rem);font-weight:800;margin-bottom:.4rem}
+h3{font-size:1.08rem;font-weight:700}
+p{margin:.4rem 0}
+.lead{color:var(--soft);max-width:62ch}
+section{padding:56px 0 8px}
+a{color:var(--mudrik)}
+:focus-visible{outline:3px solid var(--mudrik);outline-offset:2px;border-radius:4px}
+
+/* hero */
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:36px;align-items:center;padding:56px 0 24px}
+.hero h1{font-size:clamp(1.9rem,4.6vw,3.1rem);font-weight:800;letter-spacing:0}
+.hero .lead{font-size:1.08rem;margin-top:14px}
+.bubble{margin-top:22px;background:var(--client-bg);border:1.5px solid var(--client);border-radius:18px 18px 4px 18px;padding:14px 18px;max-width:46ch;position:relative}
+.bubble small{display:block;color:var(--client);font-weight:600;margin-bottom:2px}
+.who{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.tag{font-size:.86rem;font-weight:600;padding:3px 12px;border-radius:999px;border:1.5px solid currentColor}
+.t-client{color:var(--client);background:var(--client-bg)}
+.t-mudrik{color:var(--mudrik);background:var(--mudrik-bg)}
+.t-office{color:var(--office);background:var(--office-bg)}
+.drawing{background:var(--sheet);border:1.5px solid var(--rule);padding:14px;border-radius:6px}
+.drawing svg{width:100%;height:auto;display:block}
+.drawing figcaption{font-size:.85rem;color:var(--soft);border-top:1px solid var(--rule);margin-top:8px;padding-top:6px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ln{fill:none;stroke:var(--ink);stroke-width:2}
+.ln-thin{fill:none;stroke:var(--soft);stroke-width:1}
+.ln-dash{fill:none;stroke:var(--mudrik);stroke-width:1.6;stroke-dasharray:6 5}
+.draw{stroke-dasharray:1400;stroke-dashoffset:1400;animation:draw 1.6s ease-out forwards}
+.d2{animation-delay:.5s}.d3{animation-delay:1s}
+.fade{opacity:0;animation:fade .6s ease-out 1.6s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes fade{to{opacity:1}}
+@media (prefers-reduced-motion: reduce){.draw{animation:none;stroke-dashoffset:0}.fade{animation:none;opacity:1}}
+svg text{font-family:var(--body);fill:var(--ink)}
+
+/* top nav between the plan pages */
+.topnav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--paper) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--rule)}
+.topnav-in{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 16px;flex-wrap:wrap}
+.topnav b{font-family:var(--kufi)}
+.topnav .links{display:flex;gap:4px;flex-wrap:wrap}
+.topnav a{font-size:.85rem;text-decoration:none;color:var(--soft);padding:3px 12px;border-radius:999px;white-space:nowrap}
+.topnav a:hover{color:var(--ink)}
+.topnav a.on{background:var(--ink);color:var(--paper)}
+
+/* design preview */
+.preview{margin:18px 0 0;background:var(--sheet);border:2px solid var(--ink);border-radius:2px;padding:14px 16px}
+.pv-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1.5px solid var(--ink);padding-bottom:6px}
+.pv-head h3{font-size:1rem}
+.pv-state{font-size:.85rem;font-weight:600;padding:2px 12px;border-radius:999px;background:var(--client-bg);color:var(--client)}
+.pv-state.sent{background:var(--office-bg);color:var(--office)}
+.pv-state.ok{background:var(--mudrik-bg);color:var(--mudrik)}
+#iso{width:100%;height:auto;display:block;max-height:540px}
+.zones{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.88rem;color:var(--soft);margin-top:4px}
+.zones span{display:inline-flex;align-items:center;gap:6px}
+.zones i{width:14px;height:14px;border-radius:3px;display:inline-block;border:1px solid var(--ink)}
+.preview figcaption{font-size:.85rem;color:var(--soft);border-top:1px solid var(--rule);margin-top:8px;padding-top:6px}
+.floorlist{font-size:.9rem;font-weight:600;margin-top:6px;display:none}
+@media (max-width:600px){#iso .lbl{display:none}.floorlist{display:block}}
+.approve{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.approve .reset{margin-top:0}
+.act{font:inherit;font-size:.95rem;font-weight:600;cursor:pointer;border-radius:999px;padding:6px 16px;border:1.5px solid var(--client);background:var(--client-bg);color:var(--ink)}
+.act.office{border-color:var(--office);background:var(--office-bg)}
+.act:disabled,.msg:disabled{opacity:.45;cursor:not-allowed;transform:none}
+
+/* stages */
+.stages{display:grid;grid-template-columns:repeat(4,1fr);margin-top:22px;border:1.5px solid var(--rule);border-radius:8px;overflow:hidden;background:var(--sheet)}
+.stage{padding:16px 16px 18px;border-inline-start:1px solid var(--rule)}
+.stage:first-child{border-inline-start:0}
+.stage .n{font-family:var(--kufi);font-weight:800;font-size:1.6rem;color:var(--rule);line-height:1}
+.stage h3{margin:6px 0 4px}
+.stage p{font-size:.93rem;color:var(--soft);margin:0}
+.stage .ab{font-size:.8rem;color:var(--soft)}
+.stage.us{background:var(--mudrik-bg);position:relative}
+.stage.us .n{color:var(--mudrik)}
+.stage.us::after{content:"هنا مُدرك";position:absolute;top:12px;left:12px;font-size:.78rem;font-weight:700;color:var(--sheet);background:var(--mudrik);padding:1px 10px;border-radius:999px}
+.note{font-size:.86rem;color:var(--soft);margin-top:10px}
+
+/* flow */
+.flow{list-style:none;margin:24px 0 0;padding:0;position:relative}
+.flow::before{content:"";position:absolute;top:8px;bottom:8px;right:21px;width:2px;background:var(--rule)}
+.flow li{display:grid;grid-template-columns:44px 1fr;gap:14px;padding:10px 0}
+.dot{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-family:var(--kufi);font-weight:800;background:var(--sheet);border:2px solid;position:relative;z-index:1}
+.c .dot{color:var(--client);border-color:var(--client)}
+.m .dot{color:var(--mudrik);border-color:var(--mudrik)}
+.o .dot{color:var(--office);border-color:var(--office)}
+.flow .body{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;padding:12px 16px}
+.flow .body h3{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.flow .body p{margin:.25rem 0 0;color:var(--soft)}
+.flow .body .tag{font-size:.75rem;padding:0 9px}
+
+/* sheet */
+.sheet{margin-top:22px;background:var(--sheet);border:2px solid var(--ink);border-radius:2px;display:grid;grid-template-columns:1fr 300px}
+.sheet-main{padding:18px;border-inline-end:2px solid var(--ink);min-width:0}
+.titleblock{display:grid;grid-auto-rows:min-content}
+.tb{border-bottom:1px solid var(--ink);padding:8px 12px}
+.tb:last-child{border-bottom:0}
+.tb .k{font-size:.78rem;color:var(--soft);display:block}
+.tb .v{font-weight:600}
+.tb.big .v{font-family:var(--kufi);font-size:1.15rem}
+.floor{margin:4px 0 16px}
+.floor-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;border-bottom:1.5px solid var(--ink);padding-bottom:4px;margin-bottom:6px}
+.floor-h h3{font-size:1rem}
+.floor-h .cap{font-size:.86rem;color:var(--soft)}
+.bar{height:10px;background:var(--grid);border-radius:999px;overflow:hidden;margin:6px 0 8px}
+.bar i{display:block;height:100%;background:var(--mudrik);border-radius:999px;transition:width .5s ease}
+.bar.over i{background:var(--warn)}
+table{width:100%;border-collapse:collapse;font-size:.93rem}
+td{padding:4px 0;border-bottom:1px dashed var(--grid)}
+td.a{text-align:left;font-variant-numeric:tabular-nums;width:80px;color:var(--soft)}
+tr.new td{background:var(--client-bg)}
+tr.new td:first-child{color:var(--client);font-weight:600}
+.flag{padding:10px 12px;border-radius:6px;font-size:.92rem;margin-top:8px}
+.flag.warn{background:var(--warn-bg);color:var(--warn)}
+.flag.ok{background:var(--mudrik-bg);color:var(--mudrik)}
+.flag.info{background:var(--office-bg);color:var(--office)}
+
+/* try it */
+.try{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.msg{font:inherit;text-align:right;cursor:pointer;background:var(--client-bg);border:1.5px solid var(--client);color:var(--ink);border-radius:16px 16px 4px 16px;padding:12px 14px;transition:transform .15s}
+.msg:hover{transform:translateY(-2px)}
+.msg[aria-pressed="true"]{outline:3px solid var(--client);outline-offset:2px}
+.msg .lab{display:block;font-size:.8rem;font-weight:700;color:var(--client);margin-top:6px}
+.reply{margin-top:14px;background:var(--mudrik-bg);border:1.5px solid var(--mudrik);border-radius:16px 16px 16px 4px;padding:12px 16px;min-height:52px}
+.reply b{color:var(--mudrik)}
+.reset{font:inherit;font-size:.9rem;background:none;border:1.5px solid var(--rule);color:var(--soft);border-radius:999px;padding:4px 14px;cursor:pointer;margin-top:12px}
+
+/* two columns */
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:20px}
+.box{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;padding:16px 18px}
+.box ul{margin:.4rem 0 0;padding-inline-start:1.1rem}
+.box li{margin:.25rem 0}
+.box li span{color:var(--soft);font-size:.9rem}
+.box.have{border-top:4px solid var(--mudrik)}
+.box.need{border-top:4px solid var(--client)}
+.box.no{border-top:4px solid var(--warn)}
+.box.yes{border-top:4px solid var(--office)}
+code{font-size:.85em;background:var(--grid);padding:0 5px;border-radius:4px;direction:ltr;unicode-bidi:embed}
+
+/* team */
+.team{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:22px}
+.person{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;padding:14px 16px}
+.person h3{font-size:1.15rem}
+.person .role{font-size:.88rem;color:var(--soft);margin-bottom:8px;display:block}
+.person ol{margin:0;padding-inline-start:0;list-style:none;counter-reset:t}
+.person li{padding:8px 0;border-top:1px dashed var(--grid);font-size:.93rem}
+.person li .id{font-size:.75rem;color:var(--soft);display:block}
+.d9{display:inline-block;font-size:.72rem;font-weight:700;color:var(--sheet);background:var(--client);border-radius:999px;padding:0 8px;margin-inline-start:4px;vertical-align:middle}
+.everyone{margin-top:14px;background:var(--sheet);border:1px dashed var(--rule);border-radius:8px;padding:12px 16px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.88rem;color:var(--soft);margin-top:10px}
+
+/* demo */
+.demo{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:8px}
+.demo li{display:grid;grid-template-columns:70px 1fr;gap:12px;background:var(--sheet);border:1px solid var(--rule);border-radius:8px;padding:10px 14px}
+.demo time{font-family:var(--kufi);font-weight:700;color:var(--mudrik);direction:ltr;text-align:right}
+.qs{columns:2;column-gap:28px;margin-top:16px;padding-inline-start:1.2rem}
+.qs li{break-inside:avoid;margin-bottom:8px}
+@media print{.topnav,.approve{display:none}.preview{break-inside:avoid}.draw{animation:none;stroke-dashoffset:0}.fade{animation:none;opacity:1}.hero{padding-top:20px}.drawing{max-width:340px;margin-inline:auto!important;break-inside:avoid}.sheet,.person,.flow li,.box,.demo li{break-inside:avoid}.reset,.try,.reply{display:none}section{padding-top:28px}}
+footer{padding:40px 0 60px;color:var(--soft);font-size:.86rem}
+
+@media (max-width:900px){
+  .hero{grid-template-columns:1fr}
+  .sheet{grid-template-columns:1fr}
+  .sheet-main{border-inline-end:0;border-bottom:2px solid var(--ink)}
+  .team{grid-template-columns:1fr 1fr}
+  .stages{grid-template-columns:1fr 1fr}
+  .stage:nth-child(3){border-inline-start:0}
+  .stage:nth-child(n+3){border-top:1px solid var(--rule)}
+}
+@media (max-width:600px){
+  body{font-size:16px}
+  .cols,.team,.stages{grid-template-columns:1fr}
+  .stage{border-inline-start:0;border-top:1px solid var(--rule)}
+  .stage:first-child{border-top:0}
+  .qs{columns:1}
+}
+</style>
+</head>
+<body>
+<nav class="topnav" aria-label="خطط مُدرك"><div class="topnav-in"><b>مُدرك</b><span class="links"><a href="source_plan.html">خطة صانع التطبيقات</a><a href="real_estate_plan.html">خطة العقار: المهام</a><a href="real_estate_workflow.html" class="on" aria-current="page">العقار: سير العمل</a></span></div></nav>
+<main class="wrap">
+
+<header class="hero">
+  <div>
+    <h1>من كلام العميل إلى كراسة احتياج يعتمدها المكتب الهندسي</h1>
+    <p class="lead">مُدرك للعقار يخدم مكاتب التصميم الهندسي. العميل يوصف بيته بكلامه، ومُدرك يرتب احتياجه، ويتحقق من اشتراطات البناء، ويقدّر الميزانية، ويطلع له تصور مبدئي للتصميم بالأبعاد الثلاثة. وبعدها يستلم المكتب الكراسة والتصور، ويعتمدهم، ويبدأ منهم التصميم.</p>
+    <div class="bubble"><small>العميل</small>عندي أرض 600 م² في النرجس، 20 في 30، على شارع 20. أبي فلة لعائلتي، سبعة أشخاص، مجلس رجال ونساء، والميزانية حدود مليونين و200 ألف.</div>
+    <div class="who"><span class="tag t-client">العميل: يستخدمه مجانًا</span><span class="tag t-mudrik">مُدرك: يرتب ويتحقق</span><span class="tag t-office">المكتب: يدفع ويعتمد</span></div>
+  </div>
+  <figure class="drawing" style="margin:0">
+    <svg viewBox="0 0 360 420" role="img" aria-label="رسم الأرض 20 في 30 مترًا مع الارتدادات والمساحة المسموح البناء عليها">
+      <defs>
+        <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="8" style="stroke:var(--mudrik);stroke-width:1.2;opacity:.45"/>
+        </pattern>
+      </defs>
+      <!-- street (bottom) -->
+      <rect x="20" y="372" width="320" height="34" style="fill:var(--grid)"/>
+      <text x="180" y="394" text-anchor="middle" font-size="13">شارع عرضه 20 م</text>
+      <!-- plot 20x30 m -> 200x300 px (10px/m) -->
+      <rect class="ln draw" x="80" y="60" width="200" height="300"/>
+      <!-- envelope: neighbour 2 m sides & rear, front 4 m: x 100..260, y 80..320 -->
+      <rect class="ln-dash draw d2" x="100" y="80" width="160" height="240"/>
+      <!-- ground floor footprint 360 m2 ~ 160 x 225 -->
+      <rect class="fade" x="100" y="95" width="160" height="225" fill="url(#hatch)" style="stroke:var(--mudrik);stroke-width:1.5"/>
+      <!-- dimension lines -->
+      <g class="ln-thin draw d3">
+        <line x1="80" y1="40" x2="280" y2="40"/><line x1="80" y1="34" x2="80" y2="46"/><line x1="280" y1="34" x2="280" y2="46"/>
+        <line x1="306" y1="60" x2="306" y2="360"/><line x1="300" y1="60" x2="312" y2="60"/><line x1="300" y1="360" x2="312" y2="360"/>
+      </g>
+      <g class="fade">
+        <text x="180" y="32" text-anchor="middle" font-size="13">20 م</text>
+        <text x="322" y="214" text-anchor="middle" font-size="13" transform="rotate(-90 322 214)">30 م</text>
+        <text x="180" y="200" text-anchor="middle" font-size="15" font-weight="600">الأرضي 360 م²</text>
+        <text x="180" y="220" text-anchor="middle" font-size="12" style="fill:var(--soft)">60% من الأرض</text>
+        <text x="180" y="342" text-anchor="middle" font-size="11" style="fill:var(--soft)">ارتداد أمامي 4 م</text>
+        <text x="90" y="74" font-size="11" style="fill:var(--soft)">2 م</text>
+      </g>
+    </svg>
+    <figcaption><span>المساحة المسموح البناء عليها بالقيم الأشد لين ترد الأمانة</span><span>المصدر: zoning_rules.json</span></figcaption>
+  </figure>
+</header>
+
+<section aria-labelledby="s-stages">
+  <h2 id="s-stages">وين يدخل مُدرك في التصميم الهندسي؟</h2>
+  <p class="lead">يمر تصميم المبنى في المكتب الهندسي بأربع مراحل. مُدرك يشتغل في المرحلة الأولى فقط، وهي فهم احتياج العميل، ومخرجه هو اللي يبدأ منه المكتب.</p>
+  <div class="stages">
+    <div class="stage us"><div class="n">1</div><h3>الفكرة</h3><p>احتياج العميل ومتطلباته ورغباته من التصميم</p></div>
+    <div class="stage"><div class="n">2</div><h3>الكونسبت المعماري</h3><p>أول تصور معماري للمبنى</p><span class="ab">CD</span></div>
+    <div class="stage"><div class="n">3</div><h3>التصاميم الهندسية</h3><p>الإنشائي والكهرباء والميكانيكا</p><span class="ab">SD</span></div>
+    <div class="stage"><div class="n">4</div><h3>تطوير المشروع</h3><p>اختيار المواد والحسابات والعقود والمواصفات</p><span class="ab">DD</span></div>
+  </div>
+  <p class="note">المكتب الهندسي مرخص وتشرف عليه الهيئة السعودية للمهندسين، وهو اللي يصمم ويوقع. الاختصارات مكتوبة مثل ما وصلتنا من المكتب. في المراجع العالمية يجي الترتيب SD ثم DD ثم CD، فنتأكد من التسمية في المقابلات.</p>
+</section>
+
+<section aria-labelledby="s-flow">
+  <h2 id="s-flow">رحلة العميل خطوة بخطوة</h2>
+  <p class="lead">نفس فكرة مُدرك للتطبيقات: نتفق على الاحتياج قبل ما يبدأ أي شغل مدفوع. الألوان توضح مين يسوي كل خطوة.</p>
+  <ol class="flow">
+    <li class="o"><span class="dot">1</span><div class="body"><h3>المكتب يجهز مساحته مرة وحدة <span class="tag t-office">المكتب</span></h3><p>يكتب خدماته وأتعابه ونوع المشاريع اللي يشتغل عليها، وبعدها يرسل رابط للعميل.</p></div></li>
+    <li class="c"><span class="dot">2</span><div class="body"><h3>العميل يوصف بيته بكلامه <span class="tag t-client">العميل</span></h3><p>بالعربي أو الإنجليزي، ويقدر يرفق صورة الكروكي وصور بيوت تعجبه. ما نطلب الصك، لأن فيه اسم المالك ورقم هويته.</p></div></li>
+    <li class="m"><span class="dot">3</span><div class="body"><h3>مُدرك يسأل عن الناقص بس <span class="tag t-mudrik">مُدرك</span></h3><p>كم شخص في العائلة؟ فيه كبار سن ويحتاجون مصعد؟ الخصوصية بين المجالس؟ الميزانية؟ أطوال الأرض وعرض الشوارع؟ الطابع؟</p></div></li>
+    <li class="m"><span class="dot">4</span><div class="body"><h3>مُدرك يطلع لوحة الاحتياج والتصور المبدئي <span class="tag t-mudrik">مُدرك</span></h3><p>برنامج الفراغات لكل دور، ومقارنته بالمسموح في الاشتراطات، وتقدير الميزانية والرسوم. ومعها تصور بالأبعاد الثلاثة: كتل البيت ومناطقه على الأرض، داخل أقصى ما تسمح به الاشتراطات.</p></div></li>
+    <li class="c"><span class="dot">5</span><div class="body"><h3>العميل يعدل بالكلام <span class="tag t-client">العميل</span></h3><p>التعديل الصغير يتطبق على طول. والكبير يطلع أثره على المساحة والتكلفة قبل ما يتطبق. وإذا كان كلام العميل عام، مُدرك يسأله أسئلة توضيح. والتصور يتحدث مع كل تعديل.</p></div></li>
+    <li class="c"><span class="dot">6</span><div class="body"><h3>العميل يعتمد ويرسل <span class="tag t-client">العميل</span></h3><p>تنقفل نسخة الكراسة والتصور، وتنحفظ معها كل التعديلات. ما تتغير لين يرد المكتب.</p></div></li>
+    <li class="o"><span class="dot">7</span><div class="body"><h3>المكتب يراجع الكراسة والتصور <span class="tag t-office">المكتب</span></h3><p>يعتمدهم، أو يطلب تعديل مع السبب ويثبته على دور أو منطقة في التصور، أو يعتذر. ويشوف البنود اللي تحتاج تأكيد من الأمانة. اعتماد التصور معناه إن المكتب يشوفه اتجاه واقعي يقدر يبدأ منه، مو تصميم نهائي.</p></div></li>
+    <li class="o"><span class="dot">8</span><div class="body"><h3>المكتب يبدأ الكونسبت <span class="tag t-office">المكتب</span></h3><p>يبدأ من احتياج وتصور متفق عليهم ومكتوبين. هنا يخلص دور مُدرك.</p></div></li>
+  </ol>
+</section>
+
+<section aria-labelledby="s-sheet">
+  <h2 id="s-sheet">الكراسة والتصور اللي يوصلون للمكتب</h2>
+  <p class="lead">هذا مخرج مُدرك. جرّب تضغط على رسائل العميل تحت وشوف كيف تتغير الكراسة والتصور، وبعدين اعتمد وأرسل للمكتب وخل المكتب يعتمد.</p>
+
+  <div class="sheet">
+    <div class="sheet-main">
+      <div class="floor" id="floors"><div class="floor-h"><h3>الدور الأرضي</h3><span class="cap">225 م² من 360 م² مسموح</span></div><div class="bar"><i style="width:62.5%"></i></div><table><tr><td>مجلس رجال</td><td class="a">35 م²</td></tr><tr><td>مقلط رجال</td><td class="a">25 م²</td></tr><tr><td>مجلس نساء</td><td class="a">30 م²</td></tr><tr><td>صالة العائلة</td><td class="a">40 م²</td></tr><tr><td>مطبخ</td><td class="a">20 م²</td></tr><tr><td>مطبخ تحضيري</td><td class="a">8 م²</td></tr><tr><td>دورات مياه (3)</td><td class="a">12 م²</td></tr><tr><td>مدخل ودرج وممرات</td><td class="a">55 م²</td></tr></table><div style="height:14px"></div><div class="floor-h"><h3>الدور الأول</h3><span class="cap">170 م² من 384 م² مسموح</span></div><div class="bar"><i style="width:44.3%"></i></div><table><tr><td>جناح رئيسي مع حمام وغرفة ملابس</td><td class="a">45 م²</td></tr><tr><td>غرفة نوم 1</td><td class="a">18 م²</td></tr><tr><td>غرفة نوم 2</td><td class="a">18 م²</td></tr><tr><td>غرفة نوم 3</td><td class="a">18 م²</td></tr><tr><td>حمامات (2)</td><td class="a">10 م²</td></tr><tr><td>صالة علوية</td><td class="a">25 م²</td></tr><tr><td>درج وممرات</td><td class="a">36 م²</td></tr></table><div style="height:14px"></div><div class="floor-h"><h3>الملحق العلوي</h3><span class="cap">55 م² من 192 م² مسموح</span></div><div class="bar"><i style="width:28.6%"></i></div><table><tr><td>غرفة عاملة مع حمام</td><td class="a">15 م²</td></tr><tr><td>غرفة غسيل</td><td class="a">10 م²</td></tr><tr><td>غرفة ضيوف</td><td class="a">18 م²</td></tr><tr><td>درج</td><td class="a">12 م²</td></tr></table><div style="height:14px"></div></div>
+      <div id="flags"><div class="flag ok">المساحة داخل المسموح، والتكلفة داخل الميزانية.</div><div class="flag info">للمكتب: نسبة البناء والارتفاع محسوبة على القيم الأشد (60% و12 م) لين ترد الأمانة.</div></div>
+    </div>
+    <aside class="titleblock" aria-label="بيانات الكراسة">
+      <div class="tb big"><span class="k">المشروع</span><span class="v">فلة سكنية، حي النرجس</span></div>
+      <div class="tb"><span class="k">الأرض</span><span class="v">600 م²، 20 × 30 م، شارع 20 م</span></div>
+      <div class="tb"><span class="k">العائلة</span><span class="v">7 أشخاص، مجلس رجال ومجلس نساء</span></div>
+      <div class="tb"><span class="k">المساحة المطلوبة</span><span class="v" id="tot">450 م²</span></div>
+      <div class="tb"><span class="k">المسموح بالاشتراطات</span><span class="v">936 م² (أرضي 360، أول 384، ملحق 192)</span></div>
+      <div class="tb"><span class="k">المواقف المطلوبة</span><span class="v">2 داخل الأرض</span></div>
+      <div class="tb"><span class="k">تكلفة البناء التقريبية</span><span class="v" id="cost">1,845,000 إلى 2,160,000 ريال</span></div>
+      <div class="tb"><span class="k">ميزانية العميل</span><span class="v">2,200,000 ريال</span></div>
+      <div class="tb"><span class="k">رسوم رخصة البناء</span><span class="v" id="fee">1,350 ريال</span></div>
+      <div class="tb"><span class="k">التصور المبدئي</span><span class="v" id="pvtb">مسودة</span></div>
+      <div class="tb"><span class="k">الحالة</span><span class="v" id="state">مسودة، العميل يعدل</span></div>
+    </aside>
+  </div>
+
+  <figure class="preview" aria-labelledby="pv-cap">
+    <div class="pv-head"><h3 id="pv-cap">التصور المبدئي للتصميم</h3><span class="pv-state" id="pvState" aria-live="polite">مسودة: يتحدث مع كل تعديل</span></div>
+    <svg id="iso" viewBox="0 0 640 450" role="img" aria-label="تصور مبدئي للبيت ككتل ومناطق على الأرض"></svg>
+    <div class="floorlist" id="floorlist"></div>
+    <div class="zones" id="zones"></div>
+    <figcaption>كتل ومناطق بس، مو مخطط: لا جدران ولا أبواب ولا واجهات، وهذا شغل المكتب في الكونسبت. الصندوق المنقط هو أقصى المسموح: الارتدادات (4 م من الشارع و2 م من الجيران) وارتفاع 12 م. ارتفاع الدور 3.5 م، وهو أعلى ارتفاع صافي في نموذج الأمانة. ترتيب المناطق (الضيافة جهة الشارع، والعائلة ورا، والخدمات خلف) قواعد افتراضية من مهمة RE-A5، والمكتب يقدر يغيرها. المصدر: <code>zoning_rules.json</code>.</figcaption>
+  </figure>
+
+  <div class="try" role="group" aria-label="رسائل تعديل من العميل">
+    <button class="msg" data-e="room" aria-pressed="false">زيد غرفة نوم للولد<span class="lab">feature: يغير المساحة والتكلفة</span></button>
+    <button class="msg" data-e="majlis" aria-pressed="false">خل مجلس الرجال جنب المدخل<span class="lab">structural: ترتيب بدون تكلفة</span></button>
+    <button class="msg" data-e="base" aria-pressed="false">أبي قبو للمواقف<span class="lab">feature: قبو ما كان بالخطة</span></button>
+    <button class="msg" data-e="vague" aria-pressed="false">مو حاسة إنه بيت عائلة<span class="lab">vague: كلام عام</span></button>
+  </div>
+  <div class="reply" id="reply" aria-live="polite"><b>مُدرك:</b> اضغط على رسالة من رسائل العميل.</div>
+  <div class="approve" role="group" aria-label="الاعتماد">
+    <button class="act" id="send">العميل يعتمد ويرسل للمكتب</button>
+    <button class="act office" id="approve" disabled>المكتب يعتمد الكراسة والتصور</button>
+    <button class="reset" id="reset">رجّع الكراسة للبداية</button>
+  </div>
+  <p class="note">التكلفة للبناء فقط بدون الأرض، على تشطيب عادي 4,100 إلى 4,800 ريال للمتر (Knight Frank، 2026). رسوم الرخصة 3 ريال للمتر في الرياض (لائحة رسوم الخدمات البلدية). مساحات الغرف أمثلة للعرض، وجدولها المرجعي مهمة RE-H1.</p>
+</section>
+
+<section aria-labelledby="s-why">
+  <h2 id="s-why">ليش المكتب يدفع، ووش حدودنا؟</h2>
+  <div class="cols">
+    <div class="box yes">
+      <h3>وش يكسب المكتب</h3>
+      <ul>
+        <li>اجتماعات أقل قبل الكونسبت، لأن العميل جاي ومعه احتياج مرتب.</li>
+        <li>إعادة تصميم أقل بعد الكونسبت، لأن العميل شاف المساحات والتكلفة من البداية.</li>
+        <li>كراسة مكتوبة ومعتمدة تحمي المكتب لو العميل غيّر رأيه بعدين.</li>
+        <li>يعرف من أول يوم إذا ميزانية العميل تكفي، فيقدر يعطيه عرض أتعاب واقعي.</li>
+        <li>العميل يشوف حجم بيته ومناطقه على أرضه قبل الكونسبت، فتقل المفاجآت. والمكتب هو اللي يعتمد التصور، فما ينوعد العميل بشي المكتب ما وافق عليه.</li>
+      </ul>
+    </div>
+    <div class="box no">
+      <h3>وش ما يسويه مُدرك</h3>
+      <ul>
+        <li>ما يرسم مخطط معماري. يطلع جدول مساحات، وتصور كتل ومناطق بس: لا جدران ولا أبواب ولا واجهات.</li>
+        <li>ما يولّد صور أو مخططات بالذكاء الاصطناعي. التصور مرسوم من محرك الاشتراطات، فما يطلع أكبر من المسموح.</li>
+        <li>التصور ما يعتبر متفق عليه لين يعتمده المكتب، وأي تعديل بعد الاعتماد يرجعه مسودة.</li>
+        <li>ما يسوي حسابات إنشائية أو كهرباء أو ميكانيكا.</li>
+        <li>ما يطلع رخصة بناء، ولا يرسل شي لبلدي.</li>
+        <li>كل أرقامه تقديرية. المهندس المرخص هو اللي يعتمد التصميم ويوقع عليه.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="s-data">
+  <h2 id="s-data">البيانات: وش عندنا ووش ناقص</h2>
+  <div class="cols">
+    <div class="box have">
+      <h3>عندنا</h3>
+      <ul>
+        <li>اشتراطات الفلل والعماير في الرياض <span>(<code>zoning_rules.json</code>، المراجعة شغالة في RE-H5)</span></li>
+        <li>ارتفاع الدور الصافي من 2.7 إلى 3.5 م <span>(نموذج الأمانة، في <code>zoning_rules.json</code>)</span></li>
+        <li>تكلفة البناء للمتر حسب التشطيب <span>(<code>build_costs.csv</code>)</span></li>
+        <li>الرسوم والضرائب والمدد مع مصادرها <span>(<code>dev_assumptions.json</code>، R2.14)</span></li>
+        <li>حجم الوحدات المعتاد لكل حي <span>(<code>unit_sizes.csv</code>، R2.13)</span></li>
+        <li>أسعار الأراضي والإيجارات لكل حي <span>(<code>district_prices.csv</code> و<code>rents.csv</code>)</span></li>
+        <li>12 سيناريو أرض بأرقام محسوبة <span>(<code>re_gold_scenarios.json</code>، R2.12)</span></li>
+        <li>دليل تصنيف رسائل التعديل للعقار <span>(<code>change_label_guide_real_estate.md</code>، R2.15)</span></li>
+      </ul>
+    </div>
+    <div class="box need">
+      <h3>ناقص</h3>
+      <ul>
+        <li>جدول مرجعي لمساحات الغرف المعتادة في فلل الرياض، ولكل رقم مصدر.</li>
+        <li>الأسئلة اللي تسألها المكاتب للعميل في أول اجتماع.</li>
+        <li>كيف تحسب المكاتب أتعاب التصميم: بالمتر ولا نسبة؟</li>
+        <li>كراسات احتياج حقيقية من مكاتب، بدون أسماء العملاء، عشان نقيس عليها.</li>
+        <li>300 رسالة تعديل يكتبها ناس، مو ذكاء اصطناعي (RE-H4).</li>
+        <li>رد الأمانة: أي نسبة بناء وارتفاع معتمدة اليوم (RE-H5).</li>
+        <li>منطقة كل غرفة (ضيافة، عائلة، نوم، خدمات، حركة) عشان نرسم التصور (عمود في جدول RE-H1).</li>
+        <li>وش يبي المكتب يشوف في التصور، ووش لازم ما يظهر فيه (من المقابلات، RE-E1).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="s-team">
+  <h2 id="s-team">تقسيم الشغل</h2>
+  <p class="lead">كل واحد يكمل نفس دوره في التطبيقات. هذا تقسيم مقترح، وعمر يعتمده.</p>
+  <div class="legend"><span><span class="d9">9 ديسمبر</span> لازم يكون جاهز للعرض</span><span>الباقي بعد العرض</span></div>
+  <div class="team">
+    <div class="person">
+      <h3>عمر</h3><span class="role">القائد: العقد، المودلات، جهة المكتب، النشر</span>
+      <ol>
+        <li><span class="id">RE-O6</span>اعتماد الخطة الجديدة وتقسيم الشغل ومحتوى العرض <span class="d9">9 ديسمبر</span></li>
+        <li><span class="id">RE-O1</span>صيغة Brief Spec: الأرض والعائلة والفراغات والميزانية <span class="d9">9 ديسمبر</span></li>
+        <li><span class="id">RE-O2</span>زر التبديل بين صانع التطبيقات والعقار <span class="d9">9 ديسمبر</span></li>
+        <li><span class="id">RE-O3</span>صفحة المكتب: يقبل أو يطلب تعديل أو يعتذر</li>
+        <li><span class="id">RE-O4</span>تصدير الكراسة PDF</li>
+        <li><span class="id">RE-O5</span>حاسبة الميزانية وأتعاب التصميم</li>
+        <li><span class="id">RE-O7</span>المكتب يعتمد التصور المبدئي، أو يطلب تعديل مثبت على دور أو منطقة</li>
+        <li><span class="id">RE-O8</span>إعادة تدريب مصنّف التعديلات برسائل العقار</li>
+        <li><span class="id">RE-O9</span>اختياري: طابع البيت من الصور اللي تعجب العميل، يلوّن التصور</li>
+        <li><span class="id">RE-O10</span>العقار داخل نفس نشر صانع التطبيقات</li>
+      </ol>
+    </div>
+    <div class="person">
+      <h3>روان</h3><span class="role">الهيكل: الشات واللوحة والتعديلات</span>
+      <ol>
+        <li><span class="id">RE-R1</span>الشات يعبي Brief Spec، والنموذج اللغوي يعدل الـ spec بس <span class="d9">9 ديسمبر</span></li>
+        <li><span class="id">RE-R2</span>لوحة الاحتياج: جدول الفراغات وأشرطة المسموح والميزانية <span class="d9">9 ديسمبر</span></li>
+        <li><span class="id">RE-R3</span>التعديلات الصغيرة تتطبق على طول</li>
+        <li><span class="id">RE-R4</span>رفع صورة الكروكي وصور البيوت اللي تعجب العميل، للعرض بس</li>
+        <li><span class="id">RE-R5</span>التصور المبدئي بالأبعاد الثلاثة: كتل ومناطق داخل المسموح، يتحدث مع كل تعديل</li>
+      </ol>
+    </div>
+    <div class="person">
+      <h3>عبدالرحمن</h3><span class="role">القواعد والذكاء</span>
+      <ol>
+        <li><span class="id">RE-A1</span>محرك الاشتراطات: المسموح لكل دور والارتدادات والمواقف والارتفاع، بالقيم الأشد <span class="d9">9 ديسمبر</span></li>
+        <li><span class="id">RE-A2</span>أسئلة الناقص للعقار: وش يسأل وبأي ترتيب <span class="d9">9 ديسمبر</span></li>
+        <li><span class="id">RE-A3</span>موجّه التعديلات بالتصنيفات الستة، وبطاقة الأثر</li>
+        <li><span class="id">RE-A4</span>أسئلة التوضيح للرسائل العامة</li>
+        <li><span class="id">RE-A5</span>قواعد ترتيب التصور: الضيافة جهة الشارع، العائلة ورا، الخدمات خلف، والكل داخل المسموح</li>
+      </ol>
+    </div>
+    <div class="person">
+      <h3>ريهام</h3><span class="role">البيانات</span>
+      <ol>
+        <li><span class="id">RE-H1</span>جدول مساحات الغرف المعتادة لفلل الرياض ومنطقة كل غرفة، مع مصدر لكل رقم <span class="d9">9 ديسمبر</span></li>
+        <li><span class="id">RE-H2</span>3 سيناريوهات للعرض بأرقام محسوبة، من R2.12 <span class="d9">9 ديسمبر</span></li>
+        <li><span class="id">RE-H3</span>ربط تكلفة البناء والرسوم بالكراسة مع المصادر</li>
+        <li><span class="id">RE-H4</span>300 رسالة تعديل وقياس الكابا (كانت R2.15، الدليل جاهز)</li>
+        <li><span class="id">RE-H5</span>مراجعة الاشتراطات مع عبدالرحمن (كانت R2.16، الـ checklist جاهز)</li>
+      </ol>
+    </div>
+  </div>
+  <div class="everyone"><b>الكل:</b> <span class="id">RE-E1</span> مقابلة 3 إلى 5 مكاتب هندسية بالأسئلة اللي تحت. <span class="id">RE-E2</span> بروفة العرض مرتين <span class="d9">9 ديسمبر</span>. <span class="id">RE-E3</span> سكربت العرض، يكتبه عمر <span class="d9">9 ديسمبر</span>. <span class="id">RE-E4</span> اختبار السلسلة كاملة على سيناريوهات العرض، بعد العرض. التفاصيل والخطوات لكل مهمة في <a href="real_estate_plan.html#tasks">خطة العقار: المهام</a>.</div>
+</section>
+
+<section aria-labelledby="s-demo">
+  <h2 id="s-demo">العرض في دقيقتين</h2>
+  <ol class="demo">
+    <li><time>0:00</time><span>المشكلة: العميل يجي المكتب ويقول "أبي فلة" وما يعرف وش يبي بالضبط. يصير عندهم أكثر من اجتماع، والتعديلات تكثر بعد الكونسبت.</span></li>
+    <li><time>0:20</time><span>العميل يفتح رابط المكتب ويكتب رسالته عن أرضه في النرجس.</span></li>
+    <li><time>0:40</time><span>مُدرك يسأل سؤالين بس: كم شخص في العائلة، وكم الميزانية.</span></li>
+    <li><time>1:00</time><span>تطلع لوحة الاحتياج والتصور: المطلوب 450 م² والمسموح 936 م²، والبيت ككتل ومناطق على أرضه، والتكلفة بين 1.85 و2.16 مليون.</span></li>
+    <li><time>1:20</time><span>العميل يكتب "زيد غرفة نوم"، والكراسة والتصور يتحدثون على طول، ويطلع له تنبيه إن التكلفة ممكن تتجاوز ميزانيته.</span></li>
+    <li><time>1:40</time><span>العميل يعتمد ويرسل، والمكتب يعتمد الكراسة والتصور كاتجاه مبدئي.</span></li>
+    <li><time>2:00</time><span>الخلاصة: احتياج مكتوب ومتفق عليه قبل ما يبدأ أي رسم.</span></li>
+  </ol>
+</section>
+
+<section aria-labelledby="s-q">
+  <h2 id="s-q">أسئلة للمكاتب الهندسية</h2>
+  <ol class="qs">
+    <li>كم اجتماع تحتاجون مع العميل قبل ما تبدون الكونسبت؟</li>
+    <li>وش أكثر سبب يخليكم تعيدون التصميم بعد الكونسبت؟</li>
+    <li>وش تسألون العميل في أول اجتماع؟ عندكم نموذج مكتوب؟</li>
+    <li>كيف تحسبون أتعاب التصميم: بالمتر ولا نسبة من التكلفة؟</li>
+    <li>كم مساحة كل غرفة في الفلة عادة: المجلس، والصالة، وغرف النوم؟</li>
+    <li>لو أداة توفر عليكم اجتماعات، تدفعون لها؟ وكم؟</li>
+    <li>في الرياض اليوم: الأمانة تعتمد نسبة بناء 75% وارتفاع 14 م، ولا 60% و12 م؟</li>
+    <li>تقدرون تعطونا كراسة احتياج قديمة بدون اسم العميل؟</li>
+    <li>لو العميل جاكم ومعه تصور كتل ومناطق على أرضه، يفيدكم ولا يقيدكم؟ وش لازم ما يظهر فيه؟</li>
+    <li>تقبلون تعتمدون تصور مبدئي قبل الكونسبت، على إنه اتجاه مو تصميم؟</li>
+  </ol>
+</section>
+
+<footer>مُدرك للعقار. خطة سير العمل وتقسيم الشغل، 7 ديسمبر 2026. خطوات كل مهمة ومتى تعتبر خلصت في <a href="real_estate_plan.html">خطة العقار: المهام</a>.</footer>
+</main>
+
+<script>
+(function(){
+  var RATE_LO=4100, RATE_HI=4800, BUDGET=2200000, FEE=3;
+  var CAPS={g:360,f:384,a:192};
+  var NAMES={g:"الدور الأرضي",f:"الدور الأول",a:"الملحق العلوي",b:"القبو"};
+  function base(){return {
+    g:[["مجلس رجال",35],["مقلط رجال",25],["مجلس نساء",30],["صالة العائلة",40],["مطبخ",20],["مطبخ تحضيري",8],["دورات مياه (3)",12],["مدخل ودرج وممرات",55]],
+    f:[["جناح رئيسي مع حمام وغرفة ملابس",45],["غرفة نوم 1",18],["غرفة نوم 2",18],["غرفة نوم 3",18],["حمامات (2)",10],["صالة علوية",25],["درج وممرات",36]],
+    a:[["غرفة عاملة مع حمام",15],["غرفة غسيل",10],["غرفة ضيوف",18],["درج",12]],
+    b:[]
+  };}
+  var S=base(), flags=[], phase="draft";
+  /* zone of each room, for the preview (RE-H1 adds this column to the room table) */
+  var ZONE={"مجلس رجال":"guest","مقلط رجال":"guest","مجلس نساء":"guest","غرفة ضيوف":"guest",
+    "صالة العائلة":"family","صالة علوية":"family",
+    "جناح رئيسي مع حمام وغرفة ملابس":"private","غرفة نوم 1":"private","غرفة نوم 2":"private","غرفة نوم 3":"private","غرفة نوم 4":"private","حمامات (2)":"private",
+    "مطبخ":"service","مطبخ تحضيري":"service","دورات مياه (3)":"service","غرفة عاملة مع حمام":"service","غرفة غسيل":"service","غرفة مضخات وخزان":"service",
+    "مدخل ودرج وممرات":"move","درج وممرات":"move","درج":"move","منحدر ودرج":"move",
+    "مواقف لـ 4 سيارات":"park"};
+  var ZINFO={guest:["ضيافة","var(--client)"],family:["عائلة","var(--mudrik)"],private:["نوم وخاص","var(--office)"],service:["خدمات","var(--soft)"],move:["مداخل ودرج وممرات","var(--rule)"],park:["مواقف","var(--ink)"]};
+  /* default order from the street to the back (RE-A5 rules): guests by the entrance, family behind, service at the rear */
+  var ZORDER=["guest","move","family","private","service","park"];
+  function sum(a){return a.reduce(function(t,r){return t+r[1];},0);}
+  function fmt(n){return Math.round(n).toLocaleString("en-US");}
+  function render(){
+    var html="", total=0;
+    ["g","f","a","b"].forEach(function(k){
+      var rows=S[k]; if(!rows.length) return;
+      var s=sum(rows); total+=s;
+      var cap=CAPS[k], pct=cap?Math.min(100,s/cap*100):100, over=cap&&s>cap;
+      html+='<div class="floor-h"><h3>'+NAMES[k]+'</h3><span class="cap">'+fmt(s)+' م²'+(cap?' من '+cap+' م² مسموح':' خارج نسبة البناء')+'</span></div>';
+      html+='<div class="bar'+(over?' over':'')+'"><i style="width:'+pct+'%"></i></div><table>';
+      rows.forEach(function(r){html+='<tr'+(r[2]?' class="new"':'')+'><td>'+r[0]+'</td><td class="a">'+r[1]+' م²</td></tr>';});
+      html+='</table><div style="height:14px"></div>';
+    });
+    document.getElementById("floors").innerHTML=html;
+    var lo=total*RATE_LO, hi=total*RATE_HI;
+    document.getElementById("tot").textContent=fmt(total)+" م²";
+    document.getElementById("cost").textContent=fmt(lo)+" إلى "+fmt(hi)+" ريال";
+    document.getElementById("fee").textContent=fmt(total*FEE)+" ريال";
+    var f="";
+    if(hi>BUDGET && lo<=BUDGET) f+='<div class="flag warn">التكلفة ممكن تتجاوز ميزانية العميل بحدود '+fmt(hi-BUDGET)+' ريال على التشطيب العادي.</div>';
+    else if(lo>BUDGET) f+='<div class="flag warn">التكلفة أعلى من ميزانية العميل بـ '+fmt(lo-BUDGET)+' ريال على الأقل. المكتب يناقش معه البدائل.</div>';
+    else f+='<div class="flag ok">المساحة داخل المسموح، والتكلفة داخل الميزانية.</div>';
+    flags.forEach(function(x){f+='<div class="flag info">'+x+'</div>';});
+    f+='<div class="flag info">للمكتب: نسبة البناء والارتفاع محسوبة على القيم الأشد (60% و12 م) لين ترد الأمانة.</div>';
+    document.getElementById("flags").innerHTML=f;
+    drawIso();
+  }
+
+  /* ---- design preview: isometric massing and zones, drawn only from the brief and the rules ---- */
+  var PW=20, PD=30, EX0=2, EX1=18, EY0=4, EY1=28, HMAX=12, LH=3.5, SC=10, OX=318, OY=135;
+  function P(x,y,z){var u=x, v=PD-y; return [OX+(u-v)*0.866*SC, OY+(u+v)*0.5*SC-z*SC];}
+  function pts(a){return a.map(function(p){var q=P(p[0],p[1],p[2]);return q[0].toFixed(1)+","+q[1].toFixed(1);}).join(" ");}
+  function poly(a,fill,op,stroke,dash){return '<polygon points="'+pts(a)+'" style="fill:'+fill+';fill-opacity:'+op+';stroke:'+stroke+';stroke-width:1'+(dash?';stroke-dasharray:'+dash:'')+';stroke-linejoin:round"/>';}
+  function line(a,b,style){var p=P(a[0],a[1],a[2]),q=P(b[0],b[1],b[2]);return '<line x1="'+p[0].toFixed(1)+'" y1="'+p[1].toFixed(1)+'" x2="'+q[0].toFixed(1)+'" y2="'+q[1].toFixed(1)+'" style="'+style+'"/>';}
+  function box(x0,x1,y0,y1,z0,z1,color,over,ghost){
+    var faces=[[[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1]],[[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]],[[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]]];
+    var shade=[.55,.75,.95], h="", stroke=over?"var(--warn)":"var(--ink)";
+    faces.forEach(function(f,i){
+      if(ghost){h+=poly(f,color,.22,stroke,"4 3");return;}
+      h+=poly(f,"var(--sheet)",1,"none")+poly(f,color,shade[i],stroke);
+    });
+    return h;
+  }
+  function txt(x,y,s,size,extra){return '<text x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" font-size="'+(size||12)+'" direction="ltr" '+(extra||'')+'>'+s+'</text>';}
+  function drawIso(){
+    var h="", W=EX1-EX0;
+    /* street and plot */
+    h+=poly([[0,-6,0],[PW,-6,0],[PW,0,0],[0,0,0]],"var(--grid)",1,"none");
+    var st=P(PW/2,-3,0); h+=txt(st[0]-34,st[1]+4,"الشارع 20 م",12,'class="lbl"');
+    h+=poly([[0,0,0],[PW,0,0],[PW,PD,0],[0,PD,0]],"var(--sheet)",1,"var(--ink)");
+    /* allowed envelope: setbacks and 12 m */
+    var env=[[EX0,EY0],[EX1,EY0],[EX1,EY1],[EX0,EY1]], g="stroke:var(--mudrik);stroke-width:1.3;stroke-dasharray:5 4;opacity:.8";
+    for(var i=0;i<4;i++){var a=env[i],b=env[(i+1)%4];h+=line([a[0],a[1],0],[b[0],b[1],0],g)+line([a[0],a[1],HMAX],[b[0],b[1],HMAX],g)+line([a[0],a[1],0],[a[0],a[1],HMAX],g);}
+    var tp=P(EX0,EY1,HMAX); h+=txt(tp[0]-50,tp[1]-8,"أقصى ارتفاع 12 م",11,'class="lbl" style="fill:var(--mudrik)"');
+    /* blocks: basement, ground, first, upper annex */
+    var levels=[["b",-1],["g",0],["f",1],["a",2]], depthF=sum(S.f)/W, labels=[], tot={};
+    levels.forEach(function(L){
+      var k=L[0], rows=S[k]; if(!rows.length) return;
+      var area=sum(rows), depth=area/W, z0=L[1]*LH, z1=z0+LH, cap=CAPS[k], over=cap&&area>cap;
+      var y0=EY0; if(k==="a") y0=Math.max(EY0,EY0+depthF-depth);
+      var zs={}; rows.forEach(function(r){var z=ZONE[r[0]]||"move"; zs[z]=(zs[z]||0)+r[1]; tot[z]=(tot[z]||0)+r[1];});
+      var blocks=[], y=y0;
+      ZORDER.forEach(function(z){ if(!zs[z]) return; var d=zs[z]/W; blocks.push([y,y+d,z]); y+=d; });
+      blocks.reverse().forEach(function(bk){ h+=box(EX0,EX1,bk[0],bk[1],z0,z1,ZINFO[bk[2]][1],over,k==="b"); });
+      var anchor=P(EX1,y0+depth,(z0+z1)/2);
+      labels.push([anchor,NAMES[k].replace("الدور ","")+" "+fmt(area)+" م²"+(over?" (أكثر من المسموح)":""),over]);
+    });
+    /* labels in a column on the right, with leader lines */
+    labels.forEach(function(l){
+      var lx=OX+205, ly=l[0][1];
+      h+='<line class="lbl" x1="'+l[0][0].toFixed(1)+'" y1="'+ly.toFixed(1)+'" x2="'+(lx-6)+'" y2="'+ly.toFixed(1)+'" style="stroke:var(--soft);stroke-width:1"/>';
+      h+=txt(lx,ly+4,l[1],12,l[2]?'class="lbl" style="fill:var(--warn)" font-weight="600"':'class="lbl" font-weight="600"');
+    });
+    var svg=document.getElementById("iso"); svg.innerHTML=h;
+    /* narrow screens: labels move under the drawing, so crop the empty label column */
+    svg.setAttribute("viewBox", svg.clientWidth && svg.clientWidth<560 ? "0 0 500 450" : "0 0 640 450");
+    document.getElementById("floorlist").textContent=labels.map(function(l){return l[1];}).join(" · ");
+    var desc=labels.map(function(l){return l[1];}).join("، ");
+    svg.setAttribute("aria-label","تصور مبدئي للبيت ككتل ومناطق على الأرض: "+desc+". الحد المسموح ارتداد 4 م من الشارع و2 م من الجيران وارتفاع 12 م.");
+    document.getElementById("zones").innerHTML=ZORDER.filter(function(z){return tot[z];}).map(function(z){
+      return '<span><i style="background:'+ZINFO[z][1]+'"></i>'+ZINFO[z][0]+' '+fmt(tot[z])+' م²</span>';}).join("")+
+      '<span><i style="background:transparent;border:1.5px dashed var(--mudrik)"></i>أقصى المسموح</span>';
+  }
+
+  /* ---- send to the office and office approval ---- */
+  function setPhase(p){
+    phase=p;
+    var pv=document.getElementById("pvState"), locked=p!=="draft";
+    document.querySelectorAll(".msg").forEach(function(b){b.disabled=locked;});
+    document.getElementById("send").disabled=locked;
+    document.getElementById("approve").disabled=p!=="sent";
+    if(p==="draft"){pv.className="pv-state";pv.textContent="مسودة: يتحدث مع كل تعديل";
+      document.getElementById("pvtb").textContent="مسودة";document.getElementById("state").textContent="مسودة، العميل يعدل";}
+    if(p==="sent"){pv.className="pv-state sent";pv.textContent="مرسل للمكتب: مقفل لين يرد";
+      document.getElementById("pvtb").textContent="مرسل للمكتب";document.getElementById("state").textContent="أرسلها العميل، بانتظار المكتب";}
+    if(p==="ok"){pv.className="pv-state ok";pv.textContent="معتمد من المكتب كتصور مبدئي";
+      document.getElementById("pvtb").textContent="معتمد من المكتب كتصور مبدئي";document.getElementById("state").textContent="معتمدة من المكتب، يبدأ الكونسبت";}
+  }
+  var reply=document.getElementById("reply");
+  var done={};
+  var E={
+    room:function(){ if(done.room) return "<b>مُدرك:</b> الغرفة مضافة من قبل."; done.room=1;
+      S.f.splice(4,0,["غرفة نوم 4",18,1]); S.f[S.f.length-1][1]+=2;
+      return "<b>مُدرك:</b> أضفت غرفة نوم 18 م² في الدور الأول. المساحة زادت 20 م² مع الممر، والتكلفة زادت تقريبًا "+fmt(20*RATE_LO)+" إلى "+fmt(20*RATE_HI)+" ريال. تعتمد؟"; },
+    majlis:function(){ if(done.majlis) return "<b>مُدرك:</b> المجلس جنب المدخل من قبل."; done.majlis=1;
+      flags.push("ترتيب: مجلس الرجال جنب المدخل الرئيسي، والمدخل مفصول عن مدخل العائلة.");
+      return "<b>مُدرك:</b> سجلت إن مجلس الرجال يكون جنب المدخل. هذا ترتيب، ما يغير المساحة ولا التكلفة. التصور أصلًا حاط الضيافة جهة الشارع، والمكتب يطبق الترتيب في الكونسبت."; },
+    base:function(){ if(done.base) return "<b>مُدرك:</b> القبو موجود من قبل."; done.base=1;
+      S.b=[["مواقف لـ 4 سيارات",120,1],["منحدر ودرج",45,1],["غرفة مضخات وخزان",20,1]];
+      flags.push("القبو مسموح على كامل الأرض. تكلفته محسوبة بسعر المتر العادي، والمكتب الإنشائي يحدد سعره الصحيح.");
+      return "<b>مُدرك:</b> القبو ما كان في الخطة، فهو تعديل كبير. يضيف 185 م² وتقريبًا "+fmt(185*RATE_LO)+" إلى "+fmt(185*RATE_HI)+" ريال. شوف الأثر على الميزانية في الكراسة قبل ما تعتمد."; },
+    vague:function(){
+      return "<b>مُدرك:</b> خلني أفهم أكثر. وش اللي مو مريحك؟ ١) الصالة صغيرة على سبعة أشخاص ٢) غرف النوم بعيدة عن بعض ٣) المجالس واخذة مساحة أكثر من العائلة"; }
+  };
+  document.querySelectorAll(".msg").forEach(function(b){
+    b.addEventListener("click",function(){
+      document.querySelectorAll(".msg").forEach(function(x){x.setAttribute("aria-pressed","false");});
+      b.setAttribute("aria-pressed","true");
+      reply.innerHTML=E[b.dataset.e](); render();
+    });
+  });
+  document.getElementById("send").addEventListener("click",function(){
+    setPhase("sent");
+    reply.innerHTML="<b>مُدرك:</b> انقفلت نسخة الكراسة والتصور وانرسلت للمكتب. ما تتغير لين يرد المكتب.";
+  });
+  document.getElementById("approve").addEventListener("click",function(){
+    setPhase("ok");
+    reply.innerHTML="<b>المكتب:</b> اعتمدنا الكراسة والتصور كاتجاه مبدئي. نبدأ الكونسبت منها، وأي تغيير بعد كذا يرجع لنا.";
+  });
+  document.getElementById("reset").addEventListener("click",function(){
+    S=base(); flags=[]; done={}; setPhase("draft"); render();
+    document.querySelectorAll(".msg").forEach(function(x){x.setAttribute("aria-pressed","false");});
+    reply.innerHTML="<b>مُدرك:</b> رجعت الكراسة للبداية. اضغط على رسالة من رسائل العميل.";
+  });
+  render();
+  var rt; window.addEventListener("resize",function(){clearTimeout(rt);rt=setTimeout(drawIso,150);});
+})();
+</script>
+</body>
+</html>

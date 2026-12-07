@@ -1,21 +1,30 @@
-# Local fixture mode only. M1 adds Postgres/auth and production deployment in 6.3.
+# Local production-like run: docker compose up --build  ->  http://localhost:3000
+# Values come from the host shell, never from this file (see backend/.env.example).
 services:
   backend:
     build:
       context: .
       dockerfile: backend/Dockerfile
-    # 3.3: values come from the host shell, never from this file (see backend/.env.example)
     environment:
       - MUDRIK_LLM_PROVIDER
       - ANTHROPIC_API_KEY
+      - OPENAI_API_KEY
+      - MUDRIK_OPENAI_MODEL
       - MUDRIK_QWEN_BASE_URL
       - MUDRIK_QWEN_MODEL
       - QWEN_API_KEY
+      # 6.3 studio sign-in: unset locally = demo account studio@demo.sa / mudrik-demo
+      - MUDRIK_ENV
+      - MUDRIK_SECRET
+      - MUDRIK_COMPANY_USERS
+      - MUDRIK_DEMO_PASSWORD
+      - FRONTEND_ORIGIN=${FRONTEND_ORIGIN:-http://localhost:3000}
     ports: ["127.0.0.1:8000:8000"]
   frontend:
     build:
       context: .
       dockerfile: frontend/Dockerfile
-    environment:
-      NEXT_PUBLIC_API_URL: http://localhost:8000
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
     ports: ["127.0.0.1:3000:3000"]
+    depends_on: [backend]

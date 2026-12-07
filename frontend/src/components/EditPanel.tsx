@@ -4,6 +4,7 @@
 import {useCallback, useEffect, useState} from 'react';
 import {applyPatch, listVersions, restoreVersion, sendMessage, undo, type PatchOp, type SessionView, type VersionInfo} from '../lib/api';
 import type {AppSpec, Component} from '../lib/contracts';
+import {usePanelText} from '../lib/usePlatformLang';
 
 // Mirror of backend/services/patch.py EDITABLE_PROPS (the backend enforces it; this only drives the form).
 const EDITABLE: Record<string, string[]> = {
@@ -49,6 +50,8 @@ export interface EditPanelProps {
 }
 
 export default function EditPanel({sessionId, spec, version, editMode, onEditMode, selectedId, onClearSelection, onChange, onNote}: EditPanelProps) {
+  const {f, p} = usePanelText();
+  const t = f.panel;
   const [choices,setChoices] = useState<string[]>([]);
   const [versions, setVersions] = useState<VersionInfo[]>([]);
   const [text, setText] = useState('');
@@ -91,11 +94,11 @@ export default function EditPanel({sessionId, spec, version, editMode, onEditMod
       if (raw === '' && before !== undefined && (!NUMBER_PROPS.has(key) || OPTIONAL_NUMBERS.has(key))) ops.push({op: 'remove', path: `/props/${key}`});
       else ops.push({op: before === undefined ? 'add' : 'replace', path: `/props/${key}`, value: fromInput(key, raw)});
     }
-    if (!ops.length) { onNote('Nothing changed.'); return; }
+    if (!ops.length) { onNote(t.nothing); return; }
     const started = performance.now();
     const summary = `${component.id}: ${ops.map(o => o.path.replace('/props/', '')).join(', ')}`;
     const view = await applyPatch(sessionId, component.id, ops, version, summary);
-    onChange(view, `Applied to ${component.id} as v${view.version} (${Math.round(performance.now() - started)} ms)`);
+    onChange(view, `${t.applied(component.id, view.version ?? 0)} (${Math.round(performance.now() - started)} ms)`);
   });
 
   const latest = versions.length ? versions[versions.length - 1] : null;
@@ -105,25 +108,25 @@ export default function EditPanel({sessionId, spec, version, editMode, onEditMod
     <div className="panel edit-panel">
       <label className="edit-toggle">
         <input type="checkbox" checked={editMode} onChange={e => onEditMode(e.target.checked)} />
-        <span>Edit mode: tap a component in the prototype to select it</span>
+        <span>{t.editMode}</span>
       </label>
 
       {component ? (
         <div className="edit-selected">
-          <p><strong>Selected:</strong> <code>{component.id}</code> ({component.type}){' '}
-            <button type="button" onClick={onClearSelection}>Clear</button></p>
+          <p><strong>{t.selected}:</strong> <code>{component.id}</code> (<bdi>{component.type}</bdi>){' '}
+            <button type="button" data-action="clear" onClick={onClearSelection}>{t.clear}</button></p>
           {editable.length > 0 ? (
             <form onSubmit={e => { e.preventDefault(); submitDirect(); }} className="edit-props">
               {editable.map(key => (
                 <label key={key}>
-                  <span>{key}</span>
+                  <span data-prop={key}>{t.props[key] ?? key}</span>
                   {SCALE_PROPS.has(key) ? (
                     <select value={draft[key] ?? ''} onChange={e => setDraft(d => ({...d, [key]: e.target.value}))}>
-                      <option value="">—</option><option value="sm">sm</option><option value="md">md</option><option value="lg">lg</option>
+                      <option value="">—</option><option value="sm">{t.scale.sm}</option><option value="md">{t.scale.md}</option><option value="lg">{t.scale.lg}</option>
                     </select>
                   ) : key === 'back' ? (
                     <select value={draft[key] ?? ''} onChange={e => setDraft(d => ({...d, [key]: e.target.value}))}>
-                      <option value="">—</option><option value="true">true</option><option value="false">false</option>
+                      <option value="">—</option><option value="true">{t.yes}</option><option value="false">{t.no}</option>
                     </select>
                   ) : (
                     <input dir="auto" type={NUMBER_PROPS.has(key) ? 'number' : 'text'} value={draft[key] ?? ''}
@@ -132,36 +135,36 @@ export default function EditPanel({sessionId, spec, version, editMode, onEditMod
                   )}
                 </label>
               ))}
-              <button type="submit" disabled={busy}>Apply edit</button>
+              <button type="submit" data-action="apply" disabled={busy}>{t.apply}</button>
             </form>
-          ) : <p className="muted">This component has no small-edit properties. Larger changes go through the impact path.</p>}
+          ) : <p className="muted">{t.noProps}</p>}
         </div>
-      ) : editMode ? <p className="muted">No component selected.</p> : null}
+      ) : editMode ? <p className="muted">{t.noneSelected}</p> : null}
 
       <form onSubmit={e => { e.preventDefault(); if (text.trim()) submitMessage(); }}>
         <input value={text} onChange={e => setText(e.target.value)} dir="auto"
-          placeholder={component ? `Describe the change to ${component.id}` : 'اكتب طلبك'} />
-        <button type="submit" disabled={busy || !text.trim()}>Send</button>
+          placeholder={component ? `${t.describeTo} ${component.id}` : t.ask} />
+        <button type="submit" data-action="send" disabled={busy || !text.trim()}>{t.send}</button>
       </form>
 
       {choices.map(c=><button key={c} disabled={busy} onClick={()=>submitMessage(c)}>{c}</button>)}
       <div className="edit-versions">
         <div className="edit-versions-head">
-          <strong>Versions</strong>
-          <button type="button" disabled={busy || !canUndo} onClick={() => run(async () => {
+          <strong>{t.versions}</strong>
+          <button type="button" data-action="undo" disabled={busy || !canUndo} onClick={() => run(async () => {
             const view = await undo(sessionId, version);
-            onChange(view, `Undo: now v${view.version}`);
-          })}>Undo</button>
+            onChange(view, t.undone(view.version ?? 0));
+          })}>{t.undo}</button>
         </div>
         <ol reversed>
           {[...versions].reverse().map(v => (
-            <li key={v.version} aria-current={v.version === version}>
-              <span>v{v.version} · {v.change_type} · {v.change_summary}</span>
+            <li key={v.version} aria-current={v.version === version} data-version={v.version} data-type={v.change_type}>
+              <span><bdi>v{v.version}</bdi> · {p.versions.types[v.change_type] ?? v.change_type} · <bdi>{v.change_summary}</bdi></span>
               {v.version !== version && (
-                <button type="button" disabled={busy} onClick={() => run(async () => {
+                <button type="button" data-action="restore" disabled={busy} onClick={() => run(async () => {
                   const view = await restoreVersion(sessionId, v.version, version);
-                  onChange(view, `Restored v${v.version} as v${view.version}`);
-                })}>Restore</button>
+                  onChange(view, t.restored(v.version, view.version ?? 0));
+                })}>{t.restore}</button>
               )}
             </li>
           ))}

@@ -1,11 +1,15 @@
 import './globals.css';
+import './platform.css';
 import type {ReactNode} from 'react';
-import {Noto_Sans_Arabic} from 'next/font/google';
+import {IBM_Plex_Sans_Arabic, Noto_Sans_Arabic} from 'next/font/google';
 
-// 3.2: Arabic UI font. next/font downloads it at build time and serves it from our own origin,
-// so the running app makes no request to Google. Exposed as --font-arabic for the CSS stacks.
+// next/font downloads the fonts at build time and serves them from our own origin, so the running app
+// makes no request to Google.
+// 3.2: Arabic font of the client's prototype (renderer), exposed as --font-arabic.
 const arabic = Noto_Sans_Arabic({subsets: ['arabic'], weight: ['400', '600', '700'], display: 'swap', variable: '--font-arabic'});
+// Platform identity font (Mudrik's own pages only), exposed as --font-platform. See platform.css.
+const platform = IBM_Plex_Sans_Arabic({subsets: ['arabic', 'latin'], weight: ['400', '500', '600', '700'], display: 'swap', variable: '--font-platform'});
 
 export default function Layout({children}: {children: ReactNode}) {
-  return <html lang="ar" dir="rtl" className={arabic.variable}><body>{children}</body></html>;
+  return <html lang="ar" dir="rtl" className={`${arabic.variable} ${platform.variable}`}><body>{children}</body></html>;
 }

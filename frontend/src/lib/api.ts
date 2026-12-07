@@ -59,7 +59,24 @@ export const restoreVersion = (id: string, version: number, expected_version: nu
   request<SessionView>(`/sessions/${id}/versions/${version}/restore`, post({expected_version}));
 export const applyPatch = (id: string, selected_component_id: string, patch: PatchOp[], expected_version: number, summary?: string) =>
   request<SessionView>(`/sessions/${id}/patch`, post({selected_component_id, patch, expected_version, ...(summary ? {summary} : {})}));
-// TODO(6.1+): impact confirm/cancel, reference uploads, submit/withdraw, company review.
+
+// ---- 6.1 proposal: submit, withdraw, reopen (the session id is the client's capability) -----------
+export interface ReviewComment { id: number; target_type: 'feature' | 'screen' | 'general'; target_id: string; text: string; by: string; at: string }
+export interface Decision { decision: 'approve' | 'request_changes' | 'decline'; reason: string; by: string; at: string }
+export type SubmissionStatus = 'submitted' | 'in_review' | 'approved' | 'changes_requested' | 'declined' | 'withdrawn';
+export interface MySubmission {
+  id: string; version: number; status: SubmissionStatus; submitted_at: string; review_started_at: string | null;
+  decision: Decision | null; comments: ReviewComment[]; notified: string; sector: string;
+}
+export interface SubmitResult { session: SessionView; submission: MySubmission }
+export const submitProposal = (id: string, expected_version: number) =>
+  request<SubmitResult>(`/sessions/${id}/submit`, post({expected_version, reviewed: true}));
+export const withdrawProposal = (id: string, expected_version: number) =>
+  request<SubmitResult>(`/sessions/${id}/withdraw`, post({expected_version}));
+export const reopenProposal = (id: string, expected_version: number) =>
+  request<SessionView>(`/sessions/${id}/reopen`, post({expected_version}));
+export const getMySubmission = (id: string) => request<MySubmission | null>(`/sessions/${id}/submission`);
+export const myExportUrl = (id: string) => `${base}/sessions/${id}/submission/export.json`;
 
 export function uploadReferences(id: string, version: number, files: File[]) {
   const body = new FormData();

@@ -61,3 +61,44 @@ class PatchIn(_Strict):
     patch: list[dict[str, Any]] = Field(min_length=1, max_length=20)
     expected_version: int = Field(ge=1)
     summary: str = Field(default='Edited component', min_length=1, max_length=200)
+
+
+# ---- 6.1 / 6.2 / 6.3 -------------------------------------------------------------------------
+class SubmitIn(ExpectedVersion):
+    """Send the proposal. ``reviewed`` is the 'I reviewed the features and screens' checkbox."""
+    reviewed: bool
+    sector: Literal['app_maker', 'real_estate'] = 'app_maker'
+
+
+class CommentIn(_Strict):
+    """A review comment pinned to one feature or screen of the submitted spec (or general)."""
+    target_type: Literal['feature', 'screen', 'general']
+    target_id: str = Field(default='', max_length=100)
+    text: str = Field(min_length=1, max_length=2000)
+
+
+class EstimateOverrideIn(_Strict):
+    sar_min: float = Field(ge=0)
+    sar_max: float = Field(ge=0)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class DecisionIn(_Strict):
+    decision: Literal['approve', 'request_changes', 'decline']
+    reason: str = Field(default='', max_length=2000)
+    comments: list[CommentIn] = Field(default_factory=list, max_length=50)
+    estimate_override: EstimateOverrideIn | None = None
+
+
+class LoginIn(_Strict):
+    email: str = Field(min_length=3, max_length=200)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class RateIn(_Strict):
+    role: str = Field(min_length=1, max_length=60)
+    hourly_rate_sar: float = Field(gt=0, le=10000)
+
+
+class RatesIn(_Strict):
+    rates: list[RateIn] = Field(min_length=1, max_length=30)

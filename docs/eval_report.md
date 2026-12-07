@@ -87,10 +87,24 @@ the slot checker (5.1) decides when to generate.
 **Not run.** It needs a provider. Section 1 measures the patch pipeline with reference patches only.
 
 ## 6. User study
-**Not run.** Plan (from 7.1): 6 to 8 consented participants. Half use Mudrik, half use a form plus a
-20-minute call. Measure time to first proposal, missing requirements, revision rounds and SUS. Record
-time and errors, not only opinions. Needs: participants, consent, and the full loop (5.x proposal
-and 6.x company review) to be in place.
+**Not run.** The kit is ready: `docs/user_study.md` (protocol, brief card, consent text, Arabic and
+English SUS, checklist) and `data/user_study.template.csv`. 6 to 8 consented participants, half Mudrik,
+half a form plus a 20-minute call; time to first proposal, missing requirements, revision rounds, SUS.
+The full loop (proposal lock and studio review, 6.1 and 6.2) is now in place; the Mudrik group still
+needs a live LLM provider to start from chat.
+
+## 7. Proposal lock and studio review (6.1, 6.2)
+Recorded 7 Dec 2026 in the review sandbox (Linux, Python 3.13, Next dev server, Chrome headless), branch
+`m3/task-6.1-6.2-company-side`.
+
+| Check | Tool | Result |
+|---|---|---|
+| Editing a sent version returns an API error (messages, patch, undo, restore, second send: 409; no version appended) | `backend/tests/test_company_side.py` | pass |
+| Withdraw works before review, refused (409) after the studio opens it | same + `proposal.e2e.mjs` | pass |
+| Reviewer requests changes with pinned comments; the client sees them and reopens editing | same + `proposal.e2e.mjs` | pass |
+| Another studio cannot read or decide on the submission (404); no default account in production | `test_company_side.py` | pass |
+| Full browser flow: checkbox, lock warning, send, 409 on edit, withdraw, resend, studio sign-in, inbox, review, request changes, client sees comment, reopen | `proposal.e2e.mjs` | 14/14 checks |
+| Backend + ML suites | `pytest backend/tests ml/tests` | 520 passed, 4 skipped |
 
 ## Deferred: needs an API key or a real LLM
 These are postponed, not complete. They need a provider and credentials, or a local model:
@@ -104,4 +118,4 @@ These are postponed, not complete. They need a provider and credentials, or a lo
   They say nothing about model quality.
 - Timings come from one laptop, with backend and frontend on the same machine.
 - The repository is in memory; Postgres persistence is not part of these runs.
-- Proposal lock and company review (6.1, 6.2) are not in place yet, so they have no browser test.
+- Section 7 ran on the review sandbox, not the Windows laptop of the other runs; rerun `npm run test:e2e -- proposal` there before the demo.

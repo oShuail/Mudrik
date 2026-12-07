@@ -55,6 +55,7 @@ class Repository(Protocol):
     def restore(self, sid: str, version: int, expected_version: int | None) -> dict: ...
     def undo(self, sid: str, expected_version: int | None) -> dict: ...
     def set_state(self, sid: str, target: State) -> State: ...
+    def transition(self, sid: str, path: list[State], expected_version: int | None) -> State: ...
     def add_message(self, sid: str, role: str, text: str,
                     selected_component_id: str | None = None, **extra: Any) -> dict: ...
 
@@ -102,6 +103,22 @@ class InMemoryRepository:
             session = self._session(sid)
             session['state'] = move(session['state'], target)
             return session['state']
+
+    def transition(self, sid: str, path: list[State], expected_version: int | None) -> State:
+        """6.1/6.2: walk the state table through ``path`` atomically (all steps or none), after
+        checking the caller still sees the latest version and nothing is pending."""
+        with self._lock:
+            session = self._session(sid)
+            latest = len(session['versions'])
+            if expected_version is not None and expected_version != latest:
+                raise VersionConflict(f'Expected version {expected_version} but latest is {latest}')
+            if session.get('pending'):
+                raise VersionConflict('Confirm or cancel the pending change first')
+            state = session['state']
+            for target in path:
+                state = move(state, target)  # TransitionError (409) leaves the session unchanged
+            session['state'] = state
+            return state
 
     # ---- versions -------------------------------------------------------
     def latest_spec(self, sid: str) -> AppSpec | None:

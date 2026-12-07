@@ -2,9 +2,14 @@ FROM python:3.11-slim
 WORKDIR /app
 COPY backend/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt
-RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu \
-    torch==2.15.0+cpu torchvision==0.29.2+cpu
-RUN pip install --no-cache-dir ultralytics==8.4.227
+# 5.5 UI detector (about 2 GB with CPU torch). WITH_DETECTOR=0 builds a small image for 512 MB hosts
+# (Render free): screenshot uploads still apply measured colors and say "UI detector unavailable".
+ARG WITH_DETECTOR=1
+RUN if [ "$WITH_DETECTOR" = "1" ]; then \
+      pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu \
+        torch==2.15.0+cpu torchvision==0.29.2+cpu && \
+      pip install --no-cache-dir ultralytics==8.4.227; \
+    else echo "Building without the UI detector"; fi
 COPY backend /app/backend
 COPY contracts /app/contracts
 COPY ml/inference /app/ml/inference
@@ -14,4 +19,5 @@ COPY data/demo_company /app/data/demo_company
 COPY mudrik_data/models/ui_detector /app/mudrik_data/models/ui_detector
 COPY models/ui_detector/manifest.json /app/models/ui_detector/manifest.json
 EXPOSE 8000
-CMD ["python","-m","uvicorn","backend.main:app","--host","0.0.0.0","--port","8000"]
+# 6.3: hosts set PORT (Render, Railway; Hugging Face Spaces uses 7860). Local default 8000.
+CMD ["sh","-c","python -m uvicorn backend.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers"]

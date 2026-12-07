@@ -1,5 +1,7 @@
 # M1 · 7.3 presentation
 
+Deck (draft, 10 slides, speaker notes inside): https://claude.ai/artifact/A3GsS9AAkAZzMEMWBdbg3T (Omar's account; share it with the team from the deck's Share menu). This file stays the source for the speaker scripts.
+
 Timing: problem 1.5 min, solution 2 min, results 1.5 min, demo 3 min, close 0.5 min. Each member presents their own work. Use only real measured results and consented interview quotes.
 
 ## Slide 1: The problem (draft, task 1.1)
@@ -21,3 +23,61 @@ Timing: problem 1.5 min, solution 2 min, results 1.5 min, demo 3 min, close 0.5 
 
 ## Slide 2: The pitch (draft)
 > Mudrik lets a small app studio and its client agree on the app through a clickable prototype, linked to what the studio actually builds and what it costs, before anyone writes code.
+
+## Slide 3: The solution, spec first (draft, task 7.3, about 1 min)
+**On the slide**
+- One line across the slide: **Chat → App Spec (JSON) → clickable prototype → edits with prices → locked proposal → studio decision**.
+- Under it, in small text: *The AI only writes a draft. Fixed rules and trained models decide. Fixed components draw the app. No generated code.*
+
+**Speaker script**
+> The client chats in his own words. The AI turns that into a draft, and our backend builds one structured file, the App Spec. Everything else reads that file.
+> The prototype is drawn by fixed components, so it never breaks. Every change is a new version of the same file.
+> At the end, the client sends one locked version, and the studio approves it or asks for changes.
+
+## Slide 4: The routing table (about 1 min, suggested speaker: Abdulrhman)
+| The client writes | Our classifier says | What happens |
+|---|---|---|
+| "make the button green" | cosmetic | changed at once, saved as a version |
+| "rename it to monthly plan" | content | changed at once |
+| "add live tracking on a map" | feature / structural | impact card: hours, cost, budget fit; client confirms or cancels |
+| "make it better" | vague | Mudrik asks what exactly |
+| "do you deliver outside Riyadh?" | question | answered, nothing changes |
+| low confidence | | one clarifying question |
+
+**Speaker script**
+> The important rule: a new feature can never slip in as a small change. In our test, that mistake happened zero times out of forty feature requests.
+
+## Slide 5: Results (1.5 min, suggested speaker: Omar)
+**On the slide** (numbers from `ml/results/results.md`, nothing else)
+| Model | Score | Baseline |
+|---|---|---|
+| Change classifier (240 held-out messages) | macro F1 0.875 | 0.048 |
+| Requirement classifier (64 Arabic clauses) | macro F1 0.83 | 0.42 |
+| UI detector (modern iPhone screens) | mAP50 0.68 | |
+| Scope optimizer (30 over-budget scenarios) | 0 rule violations | same value as greedy |
+| Effort estimator | MAE 2.997 | **2.978: it loses** |
+
+End-to-end line: *100/100 scripted edits applied correctly, median 14 ms. Proposal lock and studio review pass 14/14 browser checks.*
+
+**Speaker script**
+> Our change classifier routes edits well above the baseline, and the costly mistake never happened.
+> And one honest mistake: our effort model did not beat simply guessing the project's median. So we don't use it. The price comes from the studio's own catalog. We expected text to predict effort; it didn't, because issue text rarely explains size.
+
+## Slide 6: Live demo (3 min, suggested: Rawan drives)
+Follow `docs/demo_script.md`. No slide text: the app is the slide.
+
+## Slide 7: Close (30 seconds)
+**On the slide:** *Next sector: real estate.* Same engine: a developer and a landowner agree on a building scenario before construction, priced with real Riyadh deal data.
+
+**Speaker script**
+> We built this for app studios, but the idea is general: agree on a clickable plan, linked to real costs, before anyone builds. Our next sector is real estate, using the same dashboard and the same lock.
+> Mudrik: an agreement on the app, before anyone writes code.
+
+## Who presents what (suggested, change by PR)
+| Section | Time | Speaker |
+|---|---|---|
+| Problem + pitch | 1.5 min | Reham |
+| Solution + routing | 2 min | Abdulrhman |
+| Results | 1.5 min | Omar |
+| Live demo | 3 min | Rawan (mouse) + Omar (voice) |
+| Close | 0.5 min | Omar |

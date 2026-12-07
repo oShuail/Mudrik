@@ -3,7 +3,8 @@ from backend.rules.feasibility import check_feasibility
 from scripts.check_gold import OVERHEAD, mean_rate
 
 
-def estimate_scope(spec, catalog):
+def estimate_scope(spec, catalog, rate=None):
+    """``rate``: the company's mean hourly rate (6.2 onboarding); default is the demo studio's."""
     by_id = {r['id']: r for r in catalog}
     rows, unpriced = [], []
     for feature in spec['features']:
@@ -16,7 +17,7 @@ def estimate_scope(spec, catalog):
             rows.append(row)
     low = sum(float(r['effort_hours_min']) for r in rows)
     high = sum(float(r['effort_hours_max']) for r in rows) * OVERHEAD
-    rate = mean_rate()
+    rate = mean_rate() if rate is None else rate
     return dict(hours_min=round(low, 2), hours_max=round(high, 2), sar_min=round(low*rate, 2),
                 sar_max=round(high*rate, 2), unpriced=unpriced, source='demo company catalog and rates')
 
@@ -48,8 +49,8 @@ def build_impact(before: dict, candidate: dict, estimate: dict) -> dict:
                 budget_fit=budget_fit(current, budget))
 
 
-def scope_report(spec, catalog):
-    estimate = estimate_scope(spec, catalog)
+def scope_report(spec, catalog, rate=None):
+    estimate = estimate_scope(spec, catalog, rate)
     ids = [f['catalog_id'] or f['title'] for f in spec['features'] if f['status'] != 'excluded']
     return dict(estimate=estimate, budget_fit=budget_fit(estimate, spec['constraints']['budget_sar_max']),
                 feasibility=check_feasibility(ids, catalog, spec['meta']['platforms']))

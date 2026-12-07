@@ -1,0 +1,97 @@
+// 6.2 / 6.3: studio (company) side of the API. Every /company/* call sends the reviewer's bearer token;
+// the backend scopes each answer to that reviewer's company. The token lives in localStorage only.
+import type {AppSpec} from './contracts';
+import {ApiError, type Decision, type ReviewComment, type SubmissionStatus, type VersionInfo} from './api';
+import type {ScopeReport} from './scope';
+
+const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000'; // same default as lib/api.ts
+const KEY = 'mudrik.studio';
+
+export interface StudioUser { token: string; email: string; company_id: string; role: string }
+export const studioUser = (): StudioUser | null => {
+  try { return JSON.parse(window.localStorage.getItem(KEY) ?? 'null'); } catch { return null; }
+};
+export const signOut = () => window.localStorage.removeItem(KEY);
+
+async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const user = studioUser();
+  const headers: Record<string, string> = {...(init.body && !(init.body instanceof FormData) ? {'Content-Type': 'application/json'} : {})};
+  if (user) headers.Authorization = `Bearer ${user.token}`;
+  const r = await fetch(base + path, {...init, headers});
+  if (r.status === 401) signOut();
+  if (!r.ok) {
+    let detail: string = r.statusText;
+    try {
+      const body = await r.json();
+      const d = body?.detail;
+      detail = typeof d === 'string' ? d : d?.errors ? [d.message, ...d.errors].join('\n') : JSON.stringify(d ?? body);
+    } catch { /* keep statusText */ }
+    throw new ApiError(r.status, detail);
+  }
+  return r.json() as Promise<T>;
+}
+
+export async function signIn(email: string, password: string): Promise<StudioUser> {
+  const user = await call<StudioUser>('/auth/login', {method: 'POST', body: JSON.stringify({email, password})});
+  window.localStorage.setItem(KEY, JSON.stringify(user));
+  return user;
+}
+export const demoLoginAvailable = () =>
+  fetch(`${base}/health`).then(r => r.json()).then(h => Boolean(h.demo_login)).catch(() => false);
+
+export type Sector = 'app_maker' | 'real_estate';
+export interface InboxRow {
+  id: string; session_id: string; sector: Sector; app_name: string; category: string; version: number;
+  status: SubmissionStatus; submitted_at: string; days_waiting: number; budget_fit: string;
+  estimate: ScopeReport['estimate']; budget_sar_max: number | null; risk_flags: number;
+}
+export interface SimilarProject {
+  id: string; title: string; category: string; overlap: number; shared_features: string[];
+  actual_hours: number | null; duration_weeks: number | null; demo_data: boolean;
+}
+export interface EstimateOverride { sar_min: number; sar_max: number; reason: string; by: string; at: string; original: ScopeReport['estimate'] }
+export interface Submission {
+  id: string; session_id: string; company_id: string; sector: Sector; version: number; spec: AppSpec;
+  scope: ScopeReport; history: VersionInfo[]; similar_projects: SimilarProject[]; submitted_at: string;
+  status: SubmissionStatus; review_started_at: string | null; decision: Decision | null;
+  comments: ReviewComment[]; estimate_overrides: EstimateOverride[];
+}
+export interface CatalogRow {
+  id: string; name: string; category: string; platforms: string[]; effort_hours_min: number; effort_hours_max: number;
+  requires: string[]; status: string;
+}
+export interface CompanyProfile {
+  id: string; sectors: Sector[]; reviewer: string; catalog_source: string; catalog_count: number;
+  rates: {role: string; hourly_rate_sar: number}[];
+  past_projects: {id: string; title: string; category: string; actual_hours: number | null; duration_weeks: number | null}[];
+  profile: {name: string; minimum_project_sar: number; typical_timeline_weeks: number[]; integrations: string[]; demo_data: boolean};
+}
+export interface NewComment { target_type: 'feature' | 'screen' | 'general'; target_id: string; text: string }
+export interface DecisionBody {
+  decision: Decision['decision']; reason?: string; comments?: NewComment[];
+  estimate_override?: {sar_min: number; sar_max: number; reason: string} | null;
+}
+
+const post = (body?: unknown): RequestInit => ({method: 'POST', ...(body === undefined ? {} : {body: JSON.stringify(body)})});
+
+export const getProfile = () => call<CompanyProfile>('/company/profile');
+export const getCatalog = () => call<CatalogRow[]>('/company/catalog');
+export const getInbox = (sector?: Sector) => call<InboxRow[]>(`/company/submissions${sector ? `?sector=${sector}` : ''}`);
+export const getSubmission = (id: string) => call<Submission>(`/company/submissions/${id}`);
+export const startReview = (id: string) => call<Submission>(`/company/submissions/${id}/start`, post());
+export const decide = (id: string, body: DecisionBody) => call<Submission>(`/company/submissions/${id}/decision`, post(body));
+export const saveRates = (rates: {role: string; hourly_rate_sar: number}[]) =>
+  call<{role: string; hourly_rate_sar: number}[]>('/company/rates', post({rates}));
+export function importCatalog(file: File) {
+  const body = new FormData();
+  body.append('file', file);
+  return call<{imported: number; source: string}>('/company/catalog/import', {method: 'POST', body});
+}
+/** The export needs the bearer token, so it is fetched and saved as a file instead of a plain link. */
+export async function downloadExport(id: string) {
+  const data = await call<unknown>(`/company/submissions/${id}/export.json`);
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'}));
+  const a = Object.assign(document.createElement('a'), {href: url, download: `mudrik-submission-${id.slice(0, 8)}.json`});
+  a.click();
+  URL.revokeObjectURL(url);
+}

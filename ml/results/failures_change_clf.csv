@@ -1,0 +1,31 @@
+test_set,language,text,label,pred,confidence
+prototype-style hold-out (240),ar,نقدر نخلي الواحد يحدد وقت استلام قهوته؟,feature,question,0.736
+prototype-style hold-out (240),ar,الطلب بعد ما ينقبل اقدر ألغيه؟ بس أبي أفهم النظام,question,feature,0.698
+prototype-style hold-out (240),en,Support hourly rentals too,feature,question,0.682
+prototype-style hold-out (240),mixed,أسماء الـ services كلها خلها بالعربي. حتى أسماء القصات,content,cosmetic,0.619
+prototype-style hold-out (240),en,Can we do better overall?,vague,question,0.609
+prototype-style hold-out (240),en,Remove the walk-in option,feature,structural,0.609
+prototype-style hold-out (240),mixed,بيانات الـ profile تبان للطبيب؟,question,structural,0.599
+prototype-style hold-out (240),ar,غيروا اسم الباقة لاشتراك شهري,content,feature,0.592
+prototype-style hold-out (240),en,Change sides to add-ons,content,feature,0.568
+prototype-style hold-out (240),ar,وسعوا صور العقارات,cosmetic,content,0.533
+prototype-style hold-out (240),ar,خلوا الملخص قبل الدفع,structural,feature,0.526
+prototype-style hold-out (240),en,Are the time slots shown in local time?,question,structural,0.523
+prototype-style hold-out (240),mixed,لون الـ book now مو واضح أبيه أغمق,cosmetic,vague,0.494
+prototype-style hold-out (240),ar,سموه الملف الصحي,content,cosmetic,0.477
+prototype-style hold-out (240),en,Is pickup available at all branches?,question,feature,0.472
+prototype-style hold-out (240),ar,فيه توصيل خارج المملكة؟,question,feature,0.463
+prototype-style hold-out (240),ar,المواعيد تتأكد تلقائي؟,question,feature,0.458
+prototype-style hold-out (240),en,"Who receives the order first, the kitchen or the driver?",question,structural,0.446
+prototype-style hold-out (240),mixed,وسط الشريط حط الـ workout tab,structural,content,0.438
+prototype-style hold-out (240),mixed,بعد الـ booking يطلع الموعد للموظف مباشرة؟,question,feature,0.428
+prototype-style hold-out (240),ar,وسعوا المسافة بين المواعيد,cosmetic,feature,0.428
+prototype-style hold-out (240),ar,مكتوب استلام المركبة أبيها استلام السيارة,content,feature,0.426
+prototype-style hold-out (240),en,Do I need an account to book?,question,feature,0.422
+prototype-style hold-out (240),ar,سموه قهوة اليوم بس,content,vague,0.417
+prototype-style hold-out (240),ar,حطوا صور الكراسي الحقيقية بدال الصور اللي موجودة,content,structural,0.417
+prototype-style hold-out (240),en,Are all the products in stock?,question,content,0.375
+prototype-style hold-out (240),ar,يبغاله إعادة نظر,vague,feature,0.375
+prototype-style hold-out (240),en,Put the contact button in the footer,structural,content,0.366
+prototype-style hold-out (240),en,More space between appointment cards please,cosmetic,feature,0.348
+prototype-style hold-out (240),en,Allow patients to upload their lab results before the appointment,feature,structural,0.305

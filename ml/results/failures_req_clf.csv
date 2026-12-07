@@ -1,0 +1,72 @@
+test_set,language,text,label,pred,confidence
+PROMISE_exp test (133),en,The system shall allow the user to scroll the campus map from the campus map tab.,non_functional,functional,0.859
+PROMISE_exp test (133),en,The system shall show a tabbed display (or equivalent functionality) with the campus map on one tab and info on the most recently announced building on the other.,visual,functional,0.829
+PROMISE_exp test (133),en,The campus map shall have a pause/resume button. The pause and resume button will allow the user to scroll and select other buildings without being interrupted by the automatic search and announce feature.,visual,functional,0.802
+PROMISE_exp test (133),en,The system shall provide a way to return to the startup screen.,non_functional,functional,0.761
+PROMISE_exp test (133),en,A display shall not require a user to log in.,non_functional,functional,0.749
+PROMISE_exp test (133),en,The system interface will use CCR nomenclature. The system must use the same nomenclature used in the existing WCS system and reports,visual,non_functional,0.734
+PROMISE_exp test (133),en,The system shall be able to display a menu at all times to facilitate manual order taking should the need arise.,visual,functional,0.722
+PROMISE_exp test (133),en,The system should be simple to use,visual,non_functional,0.712
+PROMISE_exp test (133),en,The system will support mobile users in some way.,constraint,non_functional,0.707
+PROMISE_exp test (133),en,The system shall flag tablets that fail to send timely keep-alive messages as non-operational and disassociate the assigned waiter from the tablet.,non_functional,functional,0.704
+PROMISE_exp test (133),en,The campus map shall provide visual clues regarding what areas have prepared audio and therefore may be selected.,visual,functional,0.696
+PROMISE_exp test (133),en,The system shall provide a uniform look and feel between all the web pages.,visual,functional,0.66
+PROMISE_exp test (133),en,Users shall be required to log in to the Cafeteria Ordering System for all operations except viewing a menu.,functional,non_functional,0.657
+PROMISE_exp test (133),en,The system shall provide use of icons and toolbars.,non_functional,functional,0.644
+PROMISE_exp test (133),en,The system shall provide a digital image for each product in the product catalog.,non_functional,functional,0.633
+PROMISE_exp test (133),en,To prevent attacks the system should generate random word and ask the user to enter it correctly for multiple tryings.,non_functional,functional,0.622
+PROMISE_exp test (133),en,The customer’s web browser shall never display a customer’s credit card number after retrieving from the database.  It shall always be shown with just the last 4 digits of the credit card number.,non_functional,functional,0.613
+PROMISE_exp test (133),en,The WCS system shall have the ability to connect other designated WCS databases currently not included in the system.,non_functional,functional,0.59
+PROMISE_exp test (133),en,The customer’s web browser shall never display a customer’s password.  It shall always be echoed with special characters representing typed characters.,non_functional,functional,0.58
+PROMISE_exp test (133),en,The WCS system shall have the ability to include data for regions outside the United States and be accessed by users outside of the United States if approved by CCR management.,non_functional,functional,0.568
+PROMISE_exp test (133),en,The system should use the company colors and logos.,visual,non_functional,0.544
+PROMISE_exp test (133),en,The system’s back-end servers shall never display a customer’s password.  The customer’s password may be reset but never shown.,non_functional,functional,0.51
+PROMISE_exp test (133),en,The system shall provide multi language support.,non_functional,functional,0.494
+PROMISE_exp test (133),en,The system shall be displayable on any work computer a CCR user may have. The system interface shall be formatted to display at 800 by 600 pixel resolution.,visual,non_functional,0.483
+PROMISE_exp test (133),en,A waiter that attempts to log into a second tablet while already logged into another tablet shall be rejected and notified through both tablets.,non_functional,functional,0.483
+PROMISE_exp test (133),en,The system should warn ECA users about the malfunction of the system.,non_functional,functional,0.482
+PROMISE_exp test (133),en,The system will fully function in major browsers.,constraint,non_functional,0.476
+PROMISE_exp test (133),en,The interface must summarize the data in a fashion that\92s appealing to CCR management. Every report type must have at least one high level summary shown in the results dashboard/interface,visual,non_functional,0.386
+gold clauses ar,ar,أبي تطبيق يعرض محلات للتقبيل في الرياض,functional,visual,0.604
+gold clauses ar,ar,عندنا مطبخ سحابي ونبي تطبيق للعملاء يطلبون ويتتبعون السواق على الخريطة,functional,constraint,0.534
+gold clauses ar,ar,الدفع STC Pay,functional,constraint,0.49
+gold clauses ar,ar,ودفع مدى وآبل باي,functional,constraint,0.461
+gold clauses ar,ar,والمدة 3 شهور,constraint,functional,0.459
+gold clauses ar,ar,عندي مطعم وأبي الزباين يطلبون بدون ما يتصلون علينا,functional,non_functional,0.407
+gold clauses ar,ar,حدود 3 شهور ونص,constraint,functional,0.399
+gold clauses ar,ar,والحجز ينزل تلقائي في تقويم قوقل حق المحامي,functional,constraint,0.38
+gold clauses ar,ar,نبي تطبيق نعرض فيه الشقق اللي للإيجار,functional,constraint,0.373
+gold clauses ar,ar,"معي 30,000 ريال",constraint,non_functional,0.34
+gold clauses ar,ar,عندي كوفي في الرياض وأبي تطبيق الناس يطلبون منه ويستلمون من الفرع,functional,constraint,0.336
+gold clauses en,en,Six weeks would be ideal,constraint,non_functional,0.545
+gold clauses en,en,"We can only spend 18,000 SAR this year",constraint,non_functional,0.544
+gold clauses en,en,Customers should log in with their phone,functional,non_functional,0.536
+gold clauses en,en,"We have 40,000 SAR and would like it in 6 weeks",constraint,non_functional,0.509
+gold clauses en,en,so the app must work fully offline and sync later,functional,constraint,0.47
+gold clauses en,en,Login with phone number,functional,non_functional,0.461
+gold clauses en,en,use promo codes we send on Instagram,functional,non_functional,0.452
+gold clauses en,en,"Budget around 50,000 SAR",constraint,non_functional,0.445
+gold clauses en,en,join waitlists and chat with the tutor inside the app,functional,constraint,0.429
+gold clauses en,en,"Budget 25,000 SAR",constraint,non_functional,0.426
+gold clauses en,en,"Budget 30,000 SAR",constraint,non_functional,0.414
+gold clauses en,en,we would like it in 3 months,constraint,non_functional,0.397
+gold clauses en,en,"Budget 35,000 SAR",constraint,non_functional,0.393
+gold clauses en,en,"Budget 35,000 SAR",constraint,non_functional,0.393
+gold clauses en,en,reminders before each lesson,functional,constraint,0.39
+gold clauses en,en,We need ordering with pickup,functional,non_functional,0.386
+gold clauses en,en,"Budget 20,000 SAR",constraint,non_functional,0.343
+gold clauses en,en,"Budget is about 55,000 SAR",constraint,functional,0.335
+gold clauses mixed,mixed,شاشة في المطبخ تطلع فيها الطلبات أول بأول بدل الورق,functional,visual,0.524
+gold clauses mixed,mixed,احنا نراجع الإعلانات من لوحة web قبل النشر,functional,constraint,0.504
+gold clauses mixed,mixed,نبي حجز مع اختيار الموظفة,functional,constraint,0.49
+gold clauses mixed,mixed,واحنا نراجعه من web dashboard,functional,constraint,0.472
+gold clauses mixed,mixed,أبي app يعرض أماكن الكشتات والمخيمات حول الرياض,functional,visual,0.457
+gold clauses mixed,mixed,وsync مع تقويم الموظفات,functional,constraint,0.435
+gold clauses mixed,mixed,"budget 60,000 ريال",constraint,non_functional,0.392
+gold clauses mixed,mixed,مثلا 10 حصص,functional,non_functional,0.371
+gold clauses mixed,mixed,كل 10 عصيرات الحادي عشر مجاني,functional,constraint,0.365
+gold clauses mixed,mixed,المشتري يوجه الكاميرا على غرفته ويشوف الكنبة كيف بتطلع في المكان,functional,constraint,0.365
+gold clauses mixed,mixed,"budget تقريبا 40,000",constraint,non_functional,0.352
+gold clauses mixed,mixed,"budget 45,000 ريال",constraint,non_functional,0.347
+gold clauses mixed,mixed,"budget 45,000 ريال",constraint,non_functional,0.347
+gold clauses mixed,mixed,"budget 20,000 ريال",constraint,non_functional,0.319

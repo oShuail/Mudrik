@@ -1,0 +1,30 @@
+// Platform design: landing page, language/direction toggle, sidebar links, collapsible sidebar, identity separation.
+import {BASE, scenario, sleep} from './cdp.mjs';
+
+await scenario('landing and platform shell', 9339, async (b, expect) => {
+  await b.goto(BASE + '/');
+  await b.evaluate(`localStorage.clear()`);
+  await b.goto(BASE + '/');
+  expect(await b.evaluate(`document.querySelector('.mk-hero h1')?.textContent.includes('تطبيق تفاعلي')`), 'landing hero in Arabic');
+  expect(await b.evaluate(`document.documentElement.dir`) === 'rtl', 'Arabic page is RTL');
+  expect(await b.evaluate(`[...document.querySelectorAll('.mk-hero-cta a')].some(a => a.getAttribute('href') === '/workspace')`), 'start CTA opens the workspace');
+  const bg = await b.evaluate(`getComputedStyle(document.querySelector('.mk')).getPropertyValue('--mk-bg').trim()`);
+  expect(bg.toUpperCase() === '#0A1228', 'platform background token is #0A1228');
+  await b.click('.mk-landing-actions .mk-chip'); await sleep(300);
+  expect(await b.evaluate(`document.documentElement.dir === 'ltr' && document.querySelector('.mk-hero h1').textContent.startsWith('Turn your idea')`), 'English toggle switches to LTR');
+  await b.goto(BASE + '/workspace');
+  expect(await b.evaluate(`document.documentElement.dir`) === 'ltr', 'language choice is kept across pages');
+  await b.click('.mk-topbar .mk-chip'); await sleep(300);
+  // sidebar
+  expect(await b.evaluate(`document.querySelector('.mk-nav-item[aria-current=page]')?.getAttribute('href') === '/workspace'`), 'current page is marked in the sidebar');
+  expect(await b.evaluate(`[...document.querySelectorAll('.mk-nav .mk-nav-item')].every(el => el.tagName === 'A' && el.getAttribute('href'))`), 'every sidebar item opens a real page');
+  const before = await b.evaluate(`document.querySelector('.mk-shell').dataset.collapsed`);
+  await b.click('.mk-collapse'); await sleep(400);
+  expect(await b.evaluate(`document.querySelector('.mk-shell').dataset.collapsed`) !== before, 'sidebar collapses and expands');
+  // identity separation: the prototype keeps the client's own theme
+  const frame = `document.querySelector('iframe.phone').contentDocument`;
+  await b.waitFor(`${frame}?.querySelector('.p-root')`);
+  const protoBg = await b.evaluate(`getComputedStyle(${frame}.querySelector('.p-root')).backgroundColor`);
+  expect(protoBg !== 'rgb(10, 18, 40)', `prototype keeps its own background (${protoBg})`);
+  expect(await b.evaluate(`!${frame}.querySelector('.mk')`), 'no platform styles inside the prototype');
+});
