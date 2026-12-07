@@ -73,7 +73,7 @@ class SubmitIn(ExpectedVersion):
 
 class CommentIn(_Strict):
     """A review comment pinned to one feature or screen of the submitted spec (or general)."""
-    target_type: Literal['feature', 'screen', 'general']
+    target_type: Literal['feature', 'screen', 'general', 'floor', 'block', 'space']  # floor/block/space: real estate
     target_id: str = Field(default='', max_length=100)
     text: str = Field(min_length=1, max_length=2000)
 

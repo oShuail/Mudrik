@@ -39,6 +39,8 @@ from backend.services.spec_builder import load_catalog
 from backend.services.llm import get_llm
 from backend.services.patch import PatchRejected
 from backend.state_machine import LOCKED, TransitionError
+from backend.real_estate.api import make_router
+from backend.real_estate.data import RealEstateUnavailable
 
 app = FastAPI(title='Mudrik', version='0.3.0')
 app.add_middleware(CORSMiddleware, allow_origins=[os.getenv('FRONTEND_ORIGIN', 'http://localhost:3000')],
@@ -118,8 +120,9 @@ def client(authorization: str | None = Header(default=None)) -> Principal:
 
 
 def owned(sid: str, who: Principal = Depends(client)) -> Principal:
-    """The project must belong to the signed-in client. Someone else's project answers 404."""
-    if repo.owner(sid)[0] != who.user_id:
+    """The project must belong to the signed-in client. Someone else's project answers 404, and so
+    does a real estate brief on the App Maker routes (briefs have their own routes, /briefs)."""
+    if repo.owner(sid)[0] != who.user_id or repo.sector(sid) != 'app_maker':
         raise UnknownSession(sid)
     return who
 
@@ -142,6 +145,17 @@ def studio_admin(who: Principal = Depends(studio)) -> Principal:
     if who.role != 'admin':
         raise Forbidden('Only the studio admin can change the studio setup')
     return who
+
+
+re_router, briefs = make_router(repo=repo, companies=companies, submissions=submissions, engine=engine,
+                                client_dep=client, studio_dep=studio, studio_admin_dep=studio_admin,
+                                unknown_session=UnknownSession)
+app.include_router(re_router)
+
+
+@app.exception_handler(RealEstateUnavailable)
+def _re_unavailable(_: Request, exc: RealEstateUnavailable):
+    return JSONResponse(status_code=503, content={'detail': f'Real estate is unavailable: {exc}'})
 
 
 def session_view(sid: str) -> SessionView:
@@ -228,10 +242,12 @@ def my_sessions(who: Principal = Depends(client)):
     out = []
     for s in repo.list_for_client(who.user_id):
         latest = s['versions'][-1] if s['versions'] else None
-        out.append({'id': s['id'], 'state': s['state'].value, 'mode': s['mode'], 'created_at': s['created_at'],
-                    'version': latest['version'] if latest else None,
-                    'app_name': latest['spec'].meta.name if latest and latest['spec'].meta.name else '',
-                    'studio': session_view(s['id']).studio})
+        sector = s.get('sector', 'app_maker')
+        name = ((latest['spec'].meta.title if sector == 'real_estate' else latest['spec'].meta.name) or '') if latest else ''
+        c = companies.get(s['company_id']) if s.get('company_id') else None
+        out.append({'id': s['id'], 'sector': sector, 'state': s['state'].value, 'mode': s['mode'],
+                    'created_at': s['created_at'], 'version': latest['version'] if latest else None,
+                    'app_name': name, 'studio': {'slug': c['slug'], 'name': c['name']} if c else None})
     return out
 
 
@@ -253,7 +269,10 @@ def create_session(body: IntakeIn | None = None, who: Principal = Depends(client
 @app.post('/sessions/intake', response_model=SessionView, status_code=201)
 def create_intake_session(body: IntakeIn, who: Principal = Depends(client)):
     """A new project with one studio, in intake; the first prototype comes from chat (3.3)."""
-    s = repo.create(None, mode='live', client_id=who.user_id, company_id=_studio_id(body.studio))
+    c = companies.by_slug(body.studio, open_only=True)
+    if c['sector'] != 'app_maker':
+        raise HTTPException(422, 'This company is a design office: start a villa brief instead (POST /briefs)')
+    s = repo.create(None, mode='live', client_id=who.user_id, company_id=c['id'])
     return session_view(s['id'])
 
 
@@ -403,7 +422,7 @@ def company_profile(who: Principal = Depends(studio)):
     return {'id': c['id'], 'slug': c['slug'], 'name': c['name'], 'sector': c['sector'], 'status': c['status'],
             'review': c['review'], 'context': c['context'], 'profile': c['profile'],
             'catalog_source': c['catalog_source'], 'catalog_count': len(c['catalog']), 'rates': c['rates'],
-            'past_projects': c['past_projects'], 'reviewer': who.email, 'role': who.role}
+            'past_projects': c['past_projects'], 'settings': c['settings'], 'reviewer': who.email, 'role': who.role}
 
 
 @app.get('/company/context')

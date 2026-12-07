@@ -16,6 +16,10 @@ COPY ml/inference /app/ml/inference
 COPY scripts/check_gold.py /app/scripts/check_gold.py
 # 3.3 chat-to-spec reads the company catalog at runtime
 COPY data/demo_company /app/data/demo_company
+# Real estate (RE-O10): only the small files the brief reads, checked against clean_checksums.txt at start
+COPY data/real_estate/clean_checksums.txt /app/data/real_estate/clean_checksums.txt
+COPY data/real_estate/clean/zoning_rules.json data/real_estate/clean/room_sizes.csv data/real_estate/clean/brief_cost_lines.json /app/data/real_estate/clean/
+COPY data/real_estate/reports/room_sizes_uncovered.csv /app/data/real_estate/reports/room_sizes_uncovered.csv
 COPY mudrik_data/models/ui_detector /app/mudrik_data/models/ui_detector
 COPY models/ui_detector/manifest.json /app/models/ui_detector/manifest.json
 EXPOSE 8000

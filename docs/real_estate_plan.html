@@ -326,9 +326,9 @@ const CHAIN=[
 
 const STATS=[
 {n:"Stage 1 of 4",en:"Mudrik works only in the idea stage (the client's needs). Concept, engineering and development stay with the licensed office",ar:"مُدرك يشتغل في مرحلة الفكرة بس (احتياج العميل). الكونسبت والتصاميم الهندسية وتطوير المشروع للمكتب المرخص"},
-{n:"936 m²",en:"allowed on the 600 m² Al Narjis demo plot (ground 360, first 384, annex 192), against the 450 m² the family needs",ar:"المسموح على أرض النرجس 600 م² في الديمو (أرضي 360، أول 384، ملحق 192)، مقابل 450 م² تحتاجها العائلة"},
+{n:"936 m²",en:"allowed on the 600 m² Al Narjis demo plot (ground 360, first 384, annex 192), against the 522.3 m² the family needs with stairs, corridors and walls (RE-H2)",ar:"المسموح على أرض النرجس 600 م² في الديمو (أرضي 360، أول 384، ملحق 192)، مقابل 522.3 م² تحتاجها العائلة مع الدرج والممرات والجدران (RE-H2)"},
 {n:"60% · 12 m",en:"stricter coverage and height used until the Amanah confirms (MOMAH 2024 says 75% and 14 m)",ar:"نسبة البناء والارتفاع الأشد لين تأكد الأمانة (اشتراطات الوزارة 2024 تقول 75% و14 م)"},
-{n:"4,100 to 4,800",en:"SAR/m² standard villa build cost (Knight Frank 2026), so the demo villa is 1.85 to 2.16 million SAR before land",ar:"ريال للمتر تكلفة بناء الفيلا بتشطيب عادي (Knight Frank 2026)، يعني فلة الديمو من 1.85 لين 2.16 مليون بدون الأرض"}
+{n:"4,100 to 4,800",en:"SAR/m² standard villa build cost (Knight Frank 2026), so the demo villa is 2.14 to 2.51 million SAR before land (RE-H2)",ar:"ريال للمتر تكلفة بناء الفيلا بتشطيب عادي (Knight Frank 2026)، يعني فلة الديمو من 2.14 لين 2.51 مليون بدون الأرض (RE-H2)"}
 ];
 
 const SWAP={head:{en:["Piece","App Maker","Real estate (design offices)","Data it needs"],ar:["القطعة","صانع التطبيقات","العقار (المكاتب الهندسية)","الداتا اللي يحتاجها"]},
@@ -879,7 +879,10 @@ const SOURCES=[
 let lang=store.get("mudrik_plan_lang","en");
 let srcFilter="all";
 // Merged into main with acceptance evidence (phase 2 data, #37 to #44, and the slide charts). Everything RE- is open.
-const REPO_DONE={"R0.1":true,"R2.1":true,"R2.2":true,"R2.3":true,"R2.4":true,"R2.5":true,"R2.7":true,"R2.8":true,"R2.9":true,"R2.10":true,"R2.11":true,"R2.13":true,"R2.14":true,"R7.3":true};
+const REPO_DONE={"R0.1":true,"R2.1":true,"R2.2":true,"R2.3":true,"R2.4":true,"R2.5":true,"R2.7":true,"R2.8":true,"R2.9":true,"R2.10":true,"R2.11":true,"R2.13":true,"R2.14":true,"R7.3":true,"RE-O6":true,"RE-O1":true,"RE-H1":true,"RE-H3":true,"RE-O2":true,"RE-R1":true,"RE-R2":true,"RE-R3":true,"RE-R4":true,"RE-R5":true,"RE-A1":true,"RE-A2":true,"RE-A4":true,"RE-A5":true,"RE-O3":true,"RE-O7":true,"RE-O4":true,"RE-O5":true,"RE-O10":true,"RE-E3":true,"RE-E4":true};
+// 7 Dec: built in the repo with tests (backend/tests/test_real_estate.py, realestate.e2e.mjs, docs/eval_report.md section 8).
+// Open: RE-E1 interviews, RE-H2 review by Abdulrhman, RE-H4 messages and kappa, RE-H5 verification, RE-A3 classifier routing
+// (rule based plus the diff guard until RE-O8), RE-O8, RE-O9 (optional), RE-E2 rehearsals.
 // v3: the plan changed to design offices on 7 Dec 2026 and the task ids changed again, so older ticks are not reused
 const DONE_KEY="mudrik_re_done_v3";
 let doneMap=Object.assign({},REPO_DONE,store.get(DONE_KEY,{}));

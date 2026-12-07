@@ -37,7 +37,7 @@ python -m venv .venv                                         # once
 cd frontend; npm ci; npm run dev                             # terminal 2: app on http://localhost:3000 (npm ci once)
 .venv\Scripts\python -m scripts.create_mudrik_admin --email you@mudrik.sa --name "Your name"   # first Mudrik admin, once
 ```
-Companies register at `/register-company` (one sector: app development; real estate is coming soon) and wait as *pending* until a Mudrik admin accepts them in the Mudrik dashboard `/admin`. Each company writes what it builds and does not build for the AI chat; clients sign up and start projects with accepted companies, or through a company's link `/start/<slug>`. The team's test company: `python -m scripts.seed_dev_studio`. Details: `docs/deployment.md`.
+Companies register at `/register-company` (one sector: app development; real estate is coming soon) and wait as *pending* until a Mudrik admin accepts them in the Mudrik dashboard `/admin`. Each company writes what it builds and does not build for the AI chat; clients sign up and start projects with accepted companies, or through a company's link `/start/<slug>`. The team's test companies: `python -m scripts.seed_dev_studio` (coffee-shop apps) and `python -m scripts.seed_dev_office` (a villa design office). **Real estate:** a design office's clients describe the villa they want; Mudrik checks the Riyadh building rules, builds the needs brief and a massing preview, prices it, and the office approves it (`backend/real_estate`, `/brief`). Details: `docs/deployment.md`.
 
 ## Local quick start, step by step (fixture mode)
 Requires Python 3.11 and Node 22, or Docker Compose. From the repo root:

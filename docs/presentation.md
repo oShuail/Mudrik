@@ -67,10 +67,10 @@ End-to-end line: *100/100 scripted edits applied correctly, median 14 ms. Propos
 Follow `docs/demo_script.md`. No slide text: the app is the slide.
 
 ## Slide 7: Close (30 seconds)
-**On the slide:** *Next sector: real estate.* Same engine: a developer and a landowner agree on a building scenario before construction, priced with real Riyadh deal data.
+**On the slide:** *Second sector: villas with engineering design offices.* Same engine: the family and the office agree on the needs brief, the budget and a preliminary massing preview before any drawing (live: see the real estate close in `docs/demo_script.md`).
 
 **Speaker script**
-> We built this for app studios, but the idea is general: agree on a clickable plan, linked to real costs, before anyone builds. Our next sector is real estate, using the same dashboard and the same lock.
+> We built this for app studios, but the idea is general: agree on a plan, linked to real costs, before anyone builds. Our second sector is villas: the family describes the house, Mudrik checks the building rules and prices it, and the design office approves the brief and the preview, in the same dashboard with the same lock.
 > Mudrik: an agreement on the app, before anyone writes code.
 
 ## Who presents what (suggested, change by PR)

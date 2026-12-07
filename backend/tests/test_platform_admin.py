@@ -64,10 +64,12 @@ def test_reject_needs_a_reason_and_hides_the_company():
     assert 'no-thanks' not in {s['slug'] for s in client.get('/studios', headers={'Authorization': ''}).json()}
 
 
-def test_one_sector_only_and_real_estate_is_not_open_yet():
+def test_one_sector_only_and_design_offices_can_apply():
     r = apply('homes-co', sector='real_estate')
-    assert r.status_code == 422 and 'coming soon' in r.text.lower()
-    assert 'homes-co' not in main.companies.ids()  # nothing half-created
+    assert r.status_code == 201 and r.json()['user']['studio_status'] == 'pending'
+    c = main.companies.get('homes-co')
+    assert c['sector'] == 'real_estate' and c['sectors'] == ['real_estate'] and c['catalog'] == []
+    assert c['settings'] == {'design_fee': None, 'services': ''}
     bad = client.post('/companies/apply', headers={'Authorization': ''}, json={
         'company_name': 'Both', 'slug': 'both-co', 'sector': ['app_maker', 'real_estate'], 'admin_name': 'x',
         'admin_email': 'x@both.sa', 'password': 'company-pass-1'})

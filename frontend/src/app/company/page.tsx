@@ -11,6 +11,8 @@ import AppShell from '../../components/platform/AppShell';
 import Icon from '../../components/platform/Icon';
 import PhonePreview from '../../components/platform/PhonePreview';
 import ContextEditor from '../../components/platform/ContextEditor';
+import OfficeReview from '../../components/realestate/OfficeReview';
+import OfficeSettings from '../../components/realestate/OfficeSettings';
 import {PageHeader, appName} from '../../components/platform/PageParts';
 import {ApiError} from '../../lib/api';
 import {fitTone, num} from '../../lib/scope';
@@ -476,12 +478,16 @@ function Company() {
       </section>
 
       <section className="mk-review">
-        {selected ? <Review id={selected} onChanged={load} /> : rows.length > 0 && <p className="mk-muted mk-no-print">{c.pick}</p>}
+        {selected ? (rows.find(x => x.id === selected)?.sector === 'real_estate'
+          ? <OfficeReview id={selected} onChanged={load} />
+          : <Review id={selected} onChanged={load} />) : rows.length > 0 && <p className="mk-muted mk-no-print">{c.pick}</p>}
       </section>
 
       {profile && <ContextEditor value={profile.context} editable={profile.role === 'admin'}
         onSave={async v => { await saveContext(v); loadProfile(); }} />}
-      {profile && <Onboarding profile={profile} reload={loadProfile} />}
+      {profile && (profile.sector === 'real_estate'
+        ? <OfficeSettings profile={profile} reload={loadProfile} />
+        : <Onboarding profile={profile} reload={loadProfile} />)}
     </div>
   );
 }

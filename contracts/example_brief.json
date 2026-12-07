@@ -1,0 +1,282 @@
+{
+  "schema_version": "brief-1.0",
+  "spec_version": 1,
+  "meta": {
+    "title": "فلة حي النرجس",
+    "language": "ar",
+    "city": "Riyadh",
+    "property_type": "villa"
+  },
+  "land": {
+    "district": "حي النرجس",
+    "area_m2": 600.0,
+    "frontage_m": 20.0,
+    "depth_m": 30.0,
+    "streets": [
+      {
+        "side": "front",
+        "width_m": 20.0
+      }
+    ]
+  },
+  "family": {
+    "people": 7,
+    "adults": 2,
+    "children": 5,
+    "elderly": 0,
+    "majlis": "separate",
+    "staff": [
+      "maid",
+      "driver"
+    ],
+    "elevator": null
+  },
+  "floors": [
+    {
+      "key": "ground",
+      "spaces": [
+        {
+          "id": "g-majlis_men",
+          "room": "majlis_men",
+          "label_ar": "مجلس رجال",
+          "label_en": "Men's majlis",
+          "zone": "guest",
+          "count": 1,
+          "each_m2": 29.2,
+          "source": "room_sizes.csv typical_m2 (ROSHN villa floor plans V2B, C20, VS1, VT1, VT2 (raw/roshn/SOURCE.md), indicative only)",
+          "note": "MOMAH 2024 minimum 11.2 m2"
+        },
+        {
+          "id": "g-dining_men",
+          "room": "dining_men",
+          "label_ar": "مقلط رجال",
+          "label_en": "Men's dining",
+          "zone": "guest",
+          "count": 1,
+          "each_m2": 22.1,
+          "source": "room_sizes.csv typical_m2 (ROSHN villa floor plans V2B, C20, VS1, VT1, VT2 (raw/roshn/SOURCE.md), indicative only)",
+          "note": "MOMAH 2024 minimum 11.2 m2"
+        },
+        {
+          "id": "g-majlis_women",
+          "room": "majlis_women",
+          "label_ar": "مجلس نساء",
+          "label_en": "Women's majlis",
+          "zone": "guest",
+          "count": 1,
+          "each_m2": 29.2,
+          "source": "stand-in: majlis_men typical size; no published size for majlis_women (room_sizes.csv gap)",
+          "note": "MOMAH 2024 minimum 11.2 m2"
+        },
+        {
+          "id": "g-family_living",
+          "room": "family_living",
+          "label_ar": "صالة العائلة",
+          "label_en": "Family living room",
+          "zone": "family",
+          "count": 1,
+          "each_m2": 30.2,
+          "source": "room_sizes.csv typical_m2 (ROSHN villa floor plans V2B, C20, VS1, VT1, VT2 (raw/roshn/SOURCE.md), indicative only)",
+          "note": "MOMAH 2024 minimum 11.2 m2"
+        },
+        {
+          "id": "g-kitchen",
+          "room": "kitchen",
+          "label_ar": "مطبخ",
+          "label_en": "Kitchen",
+          "zone": "service",
+          "count": 1,
+          "each_m2": 14.4,
+          "source": "room_sizes.csv typical_m2 (ROSHN villa floor plans V2B, C20, VS1, VT1, VT2 (raw/roshn/SOURCE.md), indicative only)",
+          "note": "MOMAH 2024 minimum 5 m2"
+        },
+        {
+          "id": "g-prep_kitchen",
+          "room": "prep_kitchen",
+          "label_ar": "مطبخ تحضيري",
+          "label_en": "Prep kitchen",
+          "zone": "service",
+          "count": 1,
+          "each_m2": 14.3,
+          "source": "room_sizes.csv typical_m2 (ROSHN villa floor plans V2B, C20, VS1, VT1, VT2 (raw/roshn/SOURCE.md), indicative only (one plan: example only))",
+          "note": "MOMAH 2024 minimum 5 m2"
+        },
+        {
+          "id": "g-wc",
+          "room": "wc",
+          "label_ar": "دورة مياه (ضيوف)",
+          "label_en": "Guest toilet",
+          "zone": "service",
+          "count": 2,
+          "each_m2": 3.7,
+          "source": "room_sizes.csv typical_m2 (ROSHN villa floor plans V2B, C20, VS1, VT1, VT2 (raw/roshn/SOURCE.md), indicative only)",
+          "note": "MOMAH 2024 minimum 1.5 m2"
+        },
+        {
+          "id": "g-driver_room",
+          "room": "driver_room",
+          "label_ar": "غرفة سائق",
+          "label_en": "Driver's room",
+          "zone": "service",
+          "count": 1,
+          "each_m2": 7.7,
+          "source": "room_sizes.csv typical_m2 (ROSHN villa floor plans V2B, C20, VS1, VT1, VT2 (raw/roshn/SOURCE.md), indicative only)",
+          "note": "MOMAH 2024 minimum 6.5 m2"
+        },
+        {
+          "id": "g-storage",
+          "room": "storage",
+          "label_ar": "غرفة تخزين",
+          "label_en": "Storage",
+          "zone": "service",
+          "count": 1,
+          "each_m2": 3.7,
+          "source": "room_sizes.csv typical_m2 (ROSHN villa floor plans V2B, C20, VS1, VT1, VT2 (raw/roshn/SOURCE.md), indicative only)",
+          "note": ""
+        }
+      ],
+      "gross_m2": null,
+      "use": ""
+    },
+    {
+      "key": "first",
+      "spaces": [
+        {
+          "id": "f-master_suite",
+          "room": "master_suite",
+          "label_ar": "جناح رئيسي مع حمام وغرفة ملابس",
+          "label_en": "Master suite",
+          "zone": "private",
+          "count": 1,
+          "each_m2": 36.8,
+          "source": "room_sizes.csv typical_m2 (ROSHN villa floor plans V2B, C20, VS1, VT1, VT2 (raw/roshn/SOURCE.md), indicative only)",
+          "note": "MOMAH 2024 minimum 6.5 m2"
+        },
+        {
+          "id": "f-bedroom",
+          "room": "bedroom",
+          "label_ar": "غرفة نوم",
+          "label_en": "Bedroom",
+          "zone": "private",
+          "count": 4,
+          "each_m2": 16.4,
+          "source": "room_sizes.csv typical_m2 (ROSHN villa floor plans V2B, C20, VS1, VT1, VT2 (raw/roshn/SOURCE.md), indicative only)",
+          "note": "MOMAH 2024 minimum 6.5 m2"
+        },
+        {
+          "id": "f-bathroom",
+          "room": "bathroom",
+          "label_ar": "حمام",
+          "label_en": "Bathroom",
+          "zone": "private",
+          "count": 3,
+          "each_m2": 4.9,
+          "source": "room_sizes.csv typical_m2 (ROSHN villa floor plans V2B, C20, VS1, VT1, VT2 (raw/roshn/SOURCE.md), indicative only)",
+          "note": "MOMAH 2024 minimum 2.8 m2"
+        },
+        {
+          "id": "f-upper_living",
+          "room": "upper_living",
+          "label_ar": "صالة علوية",
+          "label_en": "Upper living room",
+          "zone": "family",
+          "count": 1,
+          "each_m2": 16.2,
+          "source": "room_sizes.csv typical_m2 (ROSHN villa floor plans V2B, C20, VS1, VT1, VT2 (raw/roshn/SOURCE.md), indicative only)",
+          "note": "MOMAH 2024 minimum 11.2 m2"
+        }
+      ],
+      "gross_m2": null,
+      "use": ""
+    },
+    {
+      "key": "upper_annex",
+      "spaces": [
+        {
+          "id": "a-maid_room_with_bath",
+          "room": "maid_room_with_bath",
+          "label_ar": "غرفة عاملة مع حمام",
+          "label_en": "Maid's room with bath",
+          "zone": "service",
+          "count": 1,
+          "each_m2": 10.8,
+          "source": "room_sizes.csv typical_m2 (ROSHN villa floor plans V2B, C20, VS1, VT1, VT2 (raw/roshn/SOURCE.md), indicative only)",
+          "note": "MOMAH 2024 minimum 6.5 m2"
+        },
+        {
+          "id": "a-laundry",
+          "room": "laundry",
+          "label_ar": "غرفة غسيل",
+          "label_en": "Laundry",
+          "zone": "service",
+          "count": 1,
+          "each_m2": 2.5,
+          "source": "room_sizes.csv typical_m2 (ROSHN villa floor plans V2B, C20, VS1, VT1, VT2 (raw/roshn/SOURCE.md), indicative only)",
+          "note": ""
+        },
+        {
+          "id": "a-guest_room",
+          "room": "guest_room",
+          "label_ar": "غرفة ضيوف",
+          "label_en": "Guest room",
+          "zone": "guest",
+          "count": 1,
+          "each_m2": 20.9,
+          "source": "room_sizes.csv typical_m2 (ROSHN villa floor plans V2B, C20, VS1, VT1, VT2 (raw/roshn/SOURCE.md), indicative only)",
+          "note": "MOMAH 2024 minimum 6.5 m2"
+        },
+        {
+          "id": "a-bathroom",
+          "room": "bathroom",
+          "label_ar": "حمام",
+          "label_en": "Bathroom",
+          "zone": "private",
+          "count": 1,
+          "each_m2": 4.9,
+          "source": "room_sizes.csv typical_m2 (ROSHN villa floor plans V2B, C20, VS1, VT1, VT2 (raw/roshn/SOURCE.md), indicative only)",
+          "note": "MOMAH 2024 minimum 2.8 m2"
+        }
+      ],
+      "gross_m2": null,
+      "use": ""
+    }
+  ],
+  "budget": {
+    "max_sar": 2200000
+  },
+  "style": {
+    "tags": [],
+    "finish": "standard",
+    "upload_ids": []
+  },
+  "uploads": [],
+  "notes": [],
+  "assumptions": [
+    {
+      "id": "adults",
+      "text_ar": "افترضنا 2 من الوالدين، والباقي أطفال",
+      "text_en": "Assumed 2 parents; the rest are children"
+    },
+    {
+      "id": "staff",
+      "text_ar": "افترضنا عاملة وسائق؛ عدّلها إذا تختلف",
+      "text_en": "Assumed a maid and a driver; change it if not"
+    },
+    {
+      "id": "rooms",
+      "text_ar": "الغرف ومساحاتها مبدئية من جدول مساحات فلل الرياض المعتادة؛ عدّلها بالكلام",
+      "text_en": "Rooms and sizes start from typical Riyadh villa sizes; change them in the chat"
+    },
+    {
+      "id": "gross",
+      "text_ar": "مساحة كل دور = مساحة الغرف × 1.5798 (الدرج والممرات والجدران 36.7%)",
+      "text_en": "Each floor = room areas × 1.5798 (stairs, corridors and walls 36.7%)"
+    },
+    {
+      "id": "finish",
+      "text_ar": "التكلفة على تشطيب عادي",
+      "text_en": "Cost uses a standard finish"
+    }
+  ],
+  "open_questions": []
+}

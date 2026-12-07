@@ -1,4 +1,4 @@
-// Mudrik platform flow: a company registers itself (one sector, real estate not selectable), lands on its
+// Mudrik platform flow: a company registers itself (one sector: app development or design office), lands on its
 // dashboard as "pending" and writes what it builds for the AI chat; clients cannot see it; a Mudrik admin
 // opens /admin, reads the application and accepts it; clients can then find it with its summary.
 // Needs a Mudrik admin on the e2e database: python -m scripts.create_mudrik_admin --email admin@mudrik.test
@@ -16,8 +16,8 @@ await scenario('platform: register, pending, AI context, Mudrik accepts', 9345, 
   expect(true, 'sign-in page links to company registration');
   await b.click('[data-action=register-company]');
   await b.waitFor(`document.querySelector('input[name=company_name]')`);
-  expect(await b.evaluate(`document.querySelector('input[name=sector][value=real_estate]').disabled`), 'real estate is shown but cannot be picked');
-  expect(await b.evaluate(`document.querySelector('input[name=sector][value=app_maker]').checked`), 'app development is the one sector');
+  expect(!(await b.evaluate(`document.querySelector('input[name=sector][value=real_estate]').disabled`)), 'a design office (real estate) can be picked');
+  expect(await b.evaluate(`document.querySelector('input[name=sector][value=app_maker]').checked`), 'app development is picked by default');
   expect(await b.evaluate(`document.querySelectorAll('input[name=sector][type=radio]').length`) === 2, 'one choice only (radio, not checkboxes)');
   // The page is server-rendered first: retry until React has hydrated and handles the input.
   for (let i = 0; i < 20 && !(await b.evaluate(`document.querySelector('input[name=slug]').value`)); i++) {

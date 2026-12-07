@@ -1,0 +1,29 @@
+{
+  "_meta": {
+    "what": "RE-R3: 20 scripted edits on the Al Narjis demo brief (BR01), each with the route it must take. direct = applied at once as a new version (no area or cost change); impact = shown on the impact card and applied only after the client confirms (area, floors, basement, finish or parking change); clarify = options from the brief, nothing changes until the client picks.",
+    "start": "BR01 message (data/real_estate/gold/re_demo_briefs.json)",
+    "rule": "No edit that changes area or cost may take the direct route. Written by the team for the engine tests; not the RE-H4 human-labelled set."
+  },
+  "edits": [
+    {"id": "E01", "text": "زيد غرفة نوم", "route": "impact", "delta_m2": 25.9},
+    {"id": "E02", "text": "add a bedroom", "route": "impact", "delta_m2": 25.9},
+    {"id": "E03", "text": "أبي قبو 200 متر للمواقف", "route": "impact", "delta_m2": 200},
+    {"id": "E04", "text": "شيل غرفة الضيوف", "route": "impact"},
+    {"id": "E05", "text": "تشطيب فاخر", "route": "impact", "delta_m2": 0},
+    {"id": "E06", "text": "خل التشطيب عادي", "route": "direct"},
+    {"id": "E07", "text": "سمّ صالة العائلة إلى الصالة الكبيرة", "route": "direct", "delta_m2": 0},
+    {"id": "E08", "text": "المجلس جنب المدخل", "route": "direct", "delta_m2": 0},
+    {"id": "E09", "text": "الميزانية صارت مليونين ونص", "route": "direct", "delta_m2": 0},
+    {"id": "E10", "text": "مو حاسة إنه بيت عائلة", "route": "clarify"},
+    {"id": "E11", "text": "كبر المجلس", "route": "clarify"},
+    {"id": "E12", "text": "كبر مجلس رجال 5 متر", "route": "impact"},
+    {"id": "E13", "text": "أبي قبو", "route": "clarify"},
+    {"id": "E14", "text": "add a guest toilet", "route": "impact"},
+    {"id": "E15", "text": "نبي مصعد عشان الوالدة", "route": "direct"},
+    {"id": "E16", "text": "غرف النوم بعيدة عن بعض", "route": "direct", "delta_m2": 0},
+    {"id": "E17", "text": "remove one bedroom", "route": "impact"},
+    {"id": "E18", "text": "صرنا ثمانية", "route": "impact"},
+    {"id": "E19", "text": "نزل غرفة نوم للأرضي", "route": "impact", "delta_m2": 0},
+    {"id": "E20", "text": "the majlis should face the street", "route": "direct", "delta_m2": 0}
+  ]
+}
