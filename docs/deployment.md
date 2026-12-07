@@ -58,8 +58,8 @@ Nothing is deployed yet; these are the steps.
 
 **Backend (Render, Docker):**
 1. Render → New → Blueprint → this repo. It reads `render.yaml` (service `mudrik-api`, `backend/Dockerfile`, health check `/health`).
-2. Set the secret variables in the dashboard: `DATABASE_URL` (the Supabase Session pooler URI), `FRONTEND_ORIGIN` (the Vercel URL), and `MUDRIK_LLM_PROVIDER` + `ANTHROPIC_API_KEY` if chat should work live. `MUDRIK_SECRET` is generated. Then create the studios from your laptop with the same `DATABASE_URL` in `.env` (`python -m scripts.create_studio ...`).
-3. The image installs CPU torch and ultralytics for the reference-screenshot detector (about 2 GB). If the free instance runs out of memory, use Hugging Face Spaces (Docker, port 7860: set `PORT=7860`) or a paid Render instance.
+2. Set the secret variables in the dashboard: `DATABASE_URL` (the Supabase Session pooler URI), `FRONTEND_ORIGIN` (the Vercel URL), and `MUDRIK_LLM_PROVIDER=openai` + `OPENAI_API_KEY` if chat should work live (or `anthropic` + `ANTHROPIC_API_KEY`). `MUDRIK_SECRET` is generated. Then create the first Mudrik admin from your laptop with the same `DATABASE_URL` in `.env` (`python -m scripts.create_mudrik_admin ...`).
+3. The image installs CPU torch and ultralytics for the reference-screenshot detector (about 2 GB). On a 512 MB instance (Render free) set the build argument / environment variable `WITH_DETECTOR=0`: the image skips torch, idles at about 70 MB, and screenshot uploads still apply measured colors with the visible warning "UI detector unavailable". If the free instance runs out of memory, use Hugging Face Spaces (Docker, port 7860: set `PORT=7860`) or a paid Render instance.
 
 **Frontend (Vercel):**
 1. Vercel → Add New Project → this repo → Root Directory `frontend`, framework Next.js.

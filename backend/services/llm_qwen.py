@@ -32,6 +32,7 @@ BASE_URL_ENV = 'MUDRIK_QWEN_BASE_URL'
 MODEL_ENV = 'MUDRIK_QWEN_MODEL'
 KEY_ENVS = ('QWEN_API_KEY', 'DASHSCOPE_API_KEY')  # only needed for a hosted endpoint
 TIMEOUT_SECONDS = 300                             # local models on a laptop can be slow
+TIMEOUT_ENV = 'MUDRIK_QWEN_TIMEOUT_SECONDS'
 
 _THINK = re.compile(r'<think>.*?</think>', re.S)
 
@@ -49,12 +50,17 @@ class QwenLLM(LLMService):
     name = 'qwen'
 
     def __init__(self, client: httpx.Client | None = None, model: str | None = None,
-                 base_url: str | None = None, api_key: str | None = None):
+                 base_url: str | None = None, api_key: str | None = None,
+                 timeout_seconds: int | None = None):
         self.base_url = (base_url or os.getenv(BASE_URL_ENV) or DEFAULT_BASE_URL).rstrip('/')
         self.model = model or os.getenv(MODEL_ENV) or DEFAULT_MODEL
+        configured_timeout = os.getenv(TIMEOUT_ENV, str(TIMEOUT_SECONDS))
+        self.timeout_seconds = timeout_seconds if timeout_seconds is not None else int(configured_timeout)
+        if not 1 <= self.timeout_seconds <= 3600:
+            raise ValueError(f'{TIMEOUT_ENV} must be between 1 and 3600 seconds')
         key = api_key or next((os.getenv(k) for k in KEY_ENVS if os.getenv(k)), None)
         headers = {'Authorization': f'Bearer {key}'} if key else {}
-        self.client = client or httpx.Client(timeout=TIMEOUT_SECONDS, headers=headers)
+        self.client = client or httpx.Client(timeout=self.timeout_seconds, headers=headers)
 
     def _json(self, messages: list[dict], schema: dict, max_tokens: int) -> Any:
         body = {
@@ -73,7 +79,7 @@ class QwenLLM(LLMService):
         except httpx.ConnectError as exc:
             raise LLMError(f'could not reach Qwen at {self.base_url} (is Ollama running?)') from exc
         except httpx.TimeoutException as exc:
-            raise LLMError(f'Qwen did not answer within {TIMEOUT_SECONDS}s') from exc
+            raise LLMError(f'Qwen did not answer within {self.timeout_seconds}s') from exc
         except httpx.HTTPError as exc:
             raise LLMError(f'{type(exc).__name__}: {exc}') from exc
         if response.status_code in (401, 403):

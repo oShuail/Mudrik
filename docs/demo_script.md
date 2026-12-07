@@ -5,7 +5,7 @@ Speaker: whoever owns the live part (suggested: Rawan drives the mouse, Omar tal
 ## Before the talk (10 minutes before)
 - [ ] API (`uvicorn`) and app (`npm run dev`) started in two terminals; http://localhost:3000 loads.
 - [ ] Two browser windows side by side: **left = client** (normal window), **right = studio** (private window, so the studio sign-in does not mix with the client).
-- [ ] Studio window already signed in (`studio@demo.sa` / `mudrik-demo`) on **Studio dashboard**.
+- [ ] Studio window already signed in (`dev@mudrik.studio` / `MudrikDev2026`, from `python -m scripts.seed_dev_studio`) on **Company dashboard**.
 - [ ] Decide the start: **A. live chat** only if the LLM provider is set and the 3.3 run passed; otherwise **B. demo project**. Never switch mid-demo.
 - [ ] Backup video open in a paused player (7.4). If anything hangs for 10 seconds, switch to it and keep talking.
 - [ ] Zoom the browser to 125% so the back row can read it.
@@ -30,4 +30,4 @@ Speaker: whoever owns the live part (suggested: Rawan drives the mouse, Omar tal
 | Chat answers "no AI model is enabled" | Say "we'll use the prepared project", click **Demo project (café)**, continue from 0:25. |
 | Page spins more than 10 s | Switch to the backup video at the same step. Keep talking. |
 | Studio inbox empty | Refresh once. Still empty: the API restarted (memory). Use the video. |
-| Studio asks to sign in | Sign in again (`studio@demo.sa`); the token lasts 12 hours. |
+| Studio asks to sign in | Sign in again (`dev@mudrik.studio`); the token lasts 7 days. |

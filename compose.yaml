@@ -8,6 +8,8 @@ services:
     environment:
       - MUDRIK_LLM_PROVIDER
       - ANTHROPIC_API_KEY
+      - OPENAI_API_KEY
+      - MUDRIK_OPENAI_MODEL
       - MUDRIK_QWEN_BASE_URL
       - MUDRIK_QWEN_MODEL
       - QWEN_API_KEY
