@@ -25,6 +25,7 @@ raw/                  downloaded files, unchanged (tracked in Git)
   kapsarc/            GASTAT price and construction cost indices (via KAPSARC)
   geo/                national address districts, cities, regions (CC0)
   docs/               MOMAH 2024 building conditions PDF, Riyadh Amanah villa audit form
+  roshn/              room dimensions typed from 5 ROSHN villa floor plans (RE-H1; PDFs not stored)
   bayut/              items.jsonl: scrubbed Bayut records (empty until pages are saved)
   bayut_html/         Bayut pages: IGNORED by Git (agent names and phone numbers)
 clean/                the 8 outputs below (tracked)
@@ -46,6 +47,7 @@ python data/real_estate/scripts/03_districts.py      # district names map + geoj
 python data/real_estate/scripts/04_clean_moj.py      # sales_riyadh.parquet
 python data/real_estate/scripts/05_model_tables.py   # district_prices, rents, price_index, ppm2_today
 python data/real_estate/scripts/07_unit_sizes.py     # unit_sizes (R2.13)
+python data/real_estate/scripts/10_room_sizes.py     # room_sizes (RE-H1)
 jupyter nbconvert --to notebook --execute --inplace data/real_estate/notebooks/01_eda_riyadh.ipynb
 cd data/real_estate && sha256sum -c raw_checksums.txt clean_checksums.txt   # every line should say OK
 ```
@@ -233,6 +235,33 @@ Issues:
 - Build times come from one commercial article and from contract announcements: `confidence: low`.
 - Building permit fee 3 SAR/m² was read from the rendered MOMAH fee regulation (table 1 item 1-1, page 9; Riyadh is category 1, page 21).
 - Two laws changed in 2025 (RETT, white land). The first-home RETT relief (SAR 1,000,000) comes from a ZATCA guide older than the new law: check it before quoting.
+
+### 11. `clean/room_sizes.csv`
+
+| | |
+|---|---|
+| One row | one room type in the needs brief: its zone, usual floor, typical area range and legal minimum |
+| Source | ranges: 5 ROSHN villa floor plans (V2B, C20, VS1, VT1, VT2; plots 300 to 540 m²), room keys typed by hand into `raw/roshn/roshn_villa_rooms.csv` (122 rooms, every dimension checked against the PDF text; links in `raw/roshn/SOURCE.md`). Minimums: MOMAH 2024 residential conditions, section 5-1-4, printed page 25 (same page numbering as `zoning_rules.json`) |
+| License | ROSHN brochures are not open data: only the printed dimensions are kept, not the PDFs. MOMAH: public regulation |
+| Rows | 25 room types; covers every room in the demo brief (`docs/real_estate_workflow.html`) |
+| Columns | room, room_ar, zone (guest, family, private, service, circulation, parking), usual_floor, low_m2, typical_m2, high_m2, min_m2, min_width_m, n_plans, n_rooms, source, note |
+| Built by | `scripts/10_room_sizes.py` (RE-H1) |
+
+Method: area = width × length as printed. With 2 or more plans: low = smallest, typical = median, high = largest room. One plan: typical only, marked "example only". No plan: empty, with a note saying it is a gap. `master_suite` and `maid_room_with_bath` add the parts per plan. `reports/room_sizes_by_plan.csv` lists every value behind a range.
+
+Typical (m²): majlis 29 · dining 22 · family living 30 · kitchen 14 · bedroom 16 · master suite 37 · maid room with bath 11 · guest WC 3.7.
+
+Issues:
+- **5 ROSHN plans from one developer, not a survey.** ROSHN community villas are mass-market and probably smaller than a custom villa on a 600 m² plot (a traditional men's majlis can be 40 to 60 m², per a Raghdan article). Check the ranges in the office interviews (RE-E1) and add offices' numbers as a second source.
+- **5 gaps:** women's majlis (no ROSHN plan splits the majlis), stairs and corridors, parking space, basement ramp, pump room. The plans don't dimension stairs or corridors; 33 to 42% of each plan's floor area is not covered by a dimensioned room (stairs, corridors, lift, walls, terraces). That share is in `reports/room_sizes_uncovered.csv`: use it to sanity-check the brief's circulation line.
+- **Some ROSHN rooms are under the 2024 minimum:** 2 of 5 maid's rooms and 2 of 5 drivers' rooms are below 6.5 m² (the plans may predate the 2024 conditions). The brief must never suggest less than `min_m2`.
+- ROSHN's "dining room" is a general dining room, used here for the men's مقلط; the "show kitchen" (one plan) is used for the prep kitchen.
+- The demo brief in the workflow page was written before this table. Against it: family living 40 (high here 37), kitchen 20 (high 19.5), laundry 10 (high 6.6), maid room with bath 15 (high 11.9) are above the range; prep kitchen 8 is under the one example (14.3). RE-H2 builds the demo briefs from this table.
+
+Example row:
+```
+bedroom, غرفة نوم, private, first, low_m2=12.7, typical_m2=16.4, high_m2=18.3, min_m2=6.5, min_width_m=2.1, n_plans=5, n_rooms=15
+```
 
 ## EDA
 
