@@ -42,3 +42,5 @@ eaf28aaa8d2d1d455ea0b20867dce28e25ce69e96d89ae099e57df1a654f623d  raw/rega/sales
 fca6f385492afc8170065b5db02d7e6462f6d16b951e2c8bf564dee92106516f  raw/rega/sales/Sales-transaction-indicators-in-Riyadh-4th-Q-2025.csv
 ce0e805282c624ab93f704d7fff3da71ddf70d5c54705c5525b63e709133a203  raw/rega/sales/Sales-transaction-indicators-in-Riyadh-Q1-2025.csv
 1ff4feac751d9e16cc50d6213454758c414775e8705ebab3ac6fb4782d5ebe26  raw/rega/sales/Sales-transaction-indicators-in-Riyadh-Q1-2026.csv
+5fca00e80427baa673cb8602f40888b9805da5ddcb53a8db4aecec34fbde2b22  raw/roshn/SOURCE.md
+ddca9dd08cfe030cc4753b39b56170f698dc746de68a18014bde0bf0d465cea1  raw/roshn/roshn_villa_rooms.csv
