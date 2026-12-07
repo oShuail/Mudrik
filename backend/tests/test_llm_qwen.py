@@ -82,6 +82,17 @@ def test_env_config_and_hosted_key(monkeypatch):
     assert llm.client.headers['authorization'] == 'Bearer sk-test-not-a-real-key'
 
 
+def test_local_cpu_timeout_can_be_extended(monkeypatch):
+    monkeypatch.setenv('MUDRIK_QWEN_TIMEOUT_SECONDS', '900')
+    llm = QwenLLM()
+    assert llm.timeout_seconds == 900
+    assert llm.client.timeout.read == 900
+
+    monkeypatch.setenv('MUDRIK_QWEN_TIMEOUT_SECONDS', '0')
+    with pytest.raises(ValueError, match='between 1 and 3600'):
+        QwenLLM()
+
+
 def test_repair_note_is_a_user_turn_after_the_conversation():
     bad = {'name': 'X', 'category': 'food', 'purpose': 'p'}
     good = {'name': 'X', 'category': 'ordering', 'purpose': 'p', 'features': []}

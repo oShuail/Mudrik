@@ -4,7 +4,7 @@ Live list of open work, blockers and decisions. **Deadline: Wednesday 9 Dec 2026
 
 **Rule:** every PR updates this file in the same PR. Move what you finished to "Recently done", add anything you started, found broken, or left open. Tick tasks on the plan page (`docs/source_plan.html`) as usual; this file does not replace it. Owners per the plan page: phases 0, 1, 4, 6 Omar; phase 2 Reham; phase 3 Rawan; phase 5 Abdulrhman; phase 7 everyone.
 
-_Last updated: 7 Dec 2026 (main merged into the OpenAI/demo-readiness branch #55; 1.2 reopened, live OpenAI acceptance pending); 7 Dec 2026 (RE-H1 to RE-H5 prep: room sizes, demo briefs, brief cost lines, brief label examples, room minimums in the checklist)_
+_Last updated: 7 Dec 2026 (local Qwen 1.7B smoke result recorded; hosted comparison still needed); 7 Dec 2026 (main merged into the OpenAI/demo-readiness branch #55; 1.2 reopened, live OpenAI acceptance pending); 7 Dec 2026 (RE-H1 to RE-H5 prep: room sizes, demo briefs, brief cost lines, brief label examples, room minimums in the checklist)_
 
 ## Decisions needed
 - [ ] **Approve the real estate direction (RE-O6):** design offices are the customer, Mudrik stops at stage 1 (needs brief, design preview, budget), the office approves the brief and the preview. Proposal: `docs/real_estate_workflow.html`; tasks: `docs/real_estate_plan.html`. Owner: Omar.
@@ -16,6 +16,7 @@ _Last updated: 7 Dec 2026 (main merged into the OpenAI/demo-readiness branch #55
 - [ ] **UI detector weights in Git:** `mudrik_data/models/ui_detector/weights.pt` is tracked although `AGENTS.md` says weights stay out of Git (raised in #32). Decide: keep it as an approved exception (write it in `AGENTS.md`) or move it to Drive. Owner: Omar.
 
 ## Blockers
+- [ ] **3.3 provider comparison:** A real Qwen3 1.7B Q4_K_M CPU run through the Qwen adapter and llama.cpp passed App Spec validation for G001, but took 273.09 seconds with prompt caching, recalled 5 of 8 expected features (precision 1.0, recall 0.625, F1 0.769), and missed `order_tracking_status`, `product_detail`, and `push_notifications`. The first cold run hit the adapter's 300-second timeout. This is one scenario, not a model-quality estimate or Ollama compatibility check. Do not use this local CPU setup for the interactive demo. Run the 10 gold scenarios with a suitable hosted provider or stronger machine and record valid-spec rate, feature F1 and latency. Owner: Abdulrhman with the 3.3 provider decision owners.
 - [ ] **3.3 live acceptance** needs a running model: either `ollama pull qwen3:8b` locally (free) or an Anthropic key with a spending limit. Then the 10 gold scenarios must produce valid specs. 5.1 and 7.1 wait on the same run.
 - [ ] **Change classifier not loadable in the backend:** `models/change_clf/model.joblib` is on Drive, not in Git (`joblib` is now in `backend/requirements.txt`). Until the model is available, unselected edit messages answer "classifier not available" (4.4 to 3.4 routing). Owner: Omar.
 - [ ] **5.3 acceptance needs the 300-message routing set.** Only 240 held-out rows exist; #32 routed 211 of 240 (87.9%) with a reproduced classifier, and no feature message reached the direct patch path. Owner: Reham (data) + Abdulrhman.
@@ -59,6 +60,8 @@ _Last updated: 7 Dec 2026 (main merged into the OpenAI/demo-readiness branch #55
   - `ImpactCard` and `ReferenceUpload` (teammates' components) are still English; translating them needs their owners.
 
 ## Recently done
+- 7 Dec: Local Qwen3 1.7B smoke test: publisher SHA-256 verified, one real G001 extraction completed through an OpenAI-compatible llama.cpp CPU server, and the server was stopped after the test. Added an optional Qwen timeout so a slow local run can finish; default remains 300 seconds.
+- 7 Dec: Local Qwen readiness check on `codex/qwen-local-test`: pinned NumPy, scikit-learn and joblib for backend startup and inference. Qwen/spec mock tests: 82 passed; full backend suite: 447 passed, 1 skipped; frontend typecheck and 2 unit tests passed. Live Qwen acceptance remains open above.
 - 7 Dec (#55, not merged): live OpenAI runs (`gpt-6.2-sol`). 3.3: 10/10 valid specs, F1 0.699. 40-scenario replay: 38/40 prototypes, F1 0.737, must-haves 28/38, unsupported flagged 4/4, median 19.9 s to prototype. Failures and owners in `docs/demo_readiness.md`.
 - 7 Dec (#55, not merged): OpenAI Responses adapter (`backend/services/llm_openai.py`, provider `openai`, `store=false`, strict JSON) with 22 mock protocol tests. These are not live model-quality results.
 - 7 Dec: RE-H3 brief cost lines (Reham): `data/real_estate/clean/brief_cost_lines.json` maps each cost and fee line of the needs brief to one table row (villa standard and premium 2026 from `build_costs.csv`, permit fee 3 SAR/m² of total built area incl. annex and basement, occupancy certificate 200 SAR); the design fee is set by each office (RE-O3); economy finish left out (no source); 13 developer items excluded with reasons. Built by `scripts/11_brief_cost_lines.py`; data card 12.
