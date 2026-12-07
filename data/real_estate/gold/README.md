@@ -22,3 +22,25 @@ How the answers were made:
 Open points for the reviewer (Abdulrhman):
 - RE009: for streets 30 m or wider, is the front setback "at least 6 m" or "street ÷ 5 (7.2 m), at least 6 m"? The answer here uses 6 m.
 - The rules are still `verified: false` (R5.7). If a number in `zoning_rules.json` changes, update the scenarios that use it.
+
+# Demo needs briefs (RE-H2)
+
+`re_demo_briefs.json`: 3 needs briefs for the demo and the rules engine tests, built on 3 of the plots above. Each has the client's message, the family, the budget, the room list per floor, the allowed area per floor, the built area, the cost range, the permit fee and the budget check. Every number has a `working` line. `_meta` says where each input comes from.
+
+| Brief | Plot | Family | Built | Cost (SAR) | Budget | Check |
+|---|---|---|---|---|---|---|
+| BR01 | RE003 shape in Al Narjis: 600 m², 20 × 30, 20 m street | 7, two majlis | 522.3 m² of 936 allowed | 2,141,430 to 2,507,040 | 2,200,000 | may exceed |
+| BR02 | RE005: 400 m², 20 × 20, 12 m street, 1 parking space | 5, grandmother on the ground floor | 355.3 m² of 600 | 1,456,730 to 1,705,440 | 1,300,000 | over |
+| BR03 | RE004: corner, 625 m², 25 × 25, streets 20 and 15 m | 9, two majlis, 250 m² basement | 839.6 m² (589.6 + basement) of 945 | 3,442,360 to 4,030,080 | 4,200,000 | within |
+
+How the numbers were made:
+- Allowed areas use the **stricter values** (60%, 65%, annex 50% of the first floor, 2 m neighbours, 12 m), not the MOMAH values in `re_gold_scenarios.json`. That's why RE003's `max_ground_footprint_m2` (416.5) differs from BR01's ground (360).
+- Rooms are `typical_m2` from `clean/room_sizes.csv`. The women's majlis has no source and uses the men's majlis size (`stand_in`).
+- Rooms are net; floors are gross = net × 1.5798 (36.7% of a ROSHN plan's area is stairs, corridors and walls). Allowed area, cost and fee use gross.
+- Arithmetic is in `re_demo_briefs_worksheet.py`, separate from the engine. Rerun it and compare.
+
+Open points for the reviewer (Abdulrhman):
+- Check every `working` line and set `reviewed_by` and `reviewed_on`.
+- BR01 isn't one of the 12 plots: it's RE003's plot moved to Al Narjis so it matches the workflow page. The workflow page shows 450 m² and 1.85 to 2.16 M for that family; BR01 gives 522.3 m² and 2.14 to 2.51 M, because the page's rooms are net and have no walls or stairs share, and some of its rooms are above the RE-H1 ranges.
+- Is "upper annex = 50% of the first floor" of the allowed first floor or of the first floor as built? Both pass here (BR01: 61.8 m² against 192 or 105.3).
+
