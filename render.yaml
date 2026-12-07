@@ -2,6 +2,8 @@
 # (root directory: frontend). Secrets are set in the Render dashboard (sync: false), never here.
 # Free tier: the web service sleeps after 15 min idle (first request ~1 min); free Postgres expires
 # after 30 days. WITH_DETECTOR=0 keeps the image small enough for 512 MB (see docs/deployment.md).
+# To use Supabase instead of Render Postgres: delete the databases block and set DATABASE_URL in the
+# dashboard to the Supabase Session pooler URI (sync: false).
 databases:
   - name: mudrik-db
     plan: free

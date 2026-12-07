@@ -60,11 +60,20 @@ The AI chat is on hold (Abdulrhman is finishing it), so a new project stays in i
 | Backup video of the demo | To record (7.4). |
 
 ## Deploy (frontend on Vercel, backend on Render)
-Nothing is deployed yet; these are the steps.
+**Live demo (Abdulrhman, 7 Dec 2026):** frontend https://mudrik-frontend-puce.vercel.app (Vercel), API https://mudrik-api.onrender.com (Render free, `WITH_DETECTOR=0`, about 140 MB of 512 MB), Render free Postgres in Frankfurt (expires 6 Jan 2027). It was deployed from the fork `Abdulrhman3333/Mudrik`, branch `demo/public`, which predates the real estate module: **redeploy it from `main`** (or sync the fork to `main`) so the villa side is live, then run the seed below.
+
+**Demo data (`scripts/seed_demo.py`):**
+1. `python -m scripts.seed_demo db` with `DATABASE_URL` set to the Render External Database URL (kept in the git-ignored `.env.render`, never in chat or Git). It creates three app studios and one design office, all labelled "Mudrik Demo", a reviewer and an admin for each, a shared visitor client and a Mudrik admin. Generated passwords go only to the git-ignored `.env.demo-accounts` and are never printed. Restart the API afterwards.
+2. `python -m scripts.seed_demo projects --api https://mudrik-api.onrender.com` builds the examples for the visitor: four app projects through the live LLM (approved, changes requested with pinned comments, waiting, draft) and two villa briefs without the LLM (one to edit, one waiting in the office inbox with the Najdi look).
+3. Before each demo session: `python -m scripts.seed_demo reset --api https://mudrik-api.onrender.com` (with `DATABASE_URL`). Testers share the visitor and reviewer logins and change the examples; reset deletes the visitor's projects and what was sent from them, then builds the examples again. Accounts, studios and other people's projects stay.
+
+All three steps are safe to rerun. The test guide for testers is `docs/demo_test_guide.md`.
+
+The steps for a new deployment:
 
 **Backend (Render, Docker):**
 1. Render → New → Blueprint → this repo. It reads `render.yaml` (service `mudrik-api`, `backend/Dockerfile`, health check `/health`).
-2. Set the secret variables in the dashboard: `DATABASE_URL` (the Supabase Session pooler URI), `FRONTEND_ORIGIN` (the Vercel URL), and `MUDRIK_LLM_PROVIDER=openai` + `OPENAI_API_KEY` if chat should work live (or `anthropic` + `ANTHROPIC_API_KEY`). `MUDRIK_SECRET` is generated. Then create the first Mudrik admin from your laptop with the same `DATABASE_URL` in `.env` (`python -m scripts.create_mudrik_admin ...`).
+2. The Blueprint also creates a free Render Postgres and wires `DATABASE_URL` to it (to use Supabase instead, see the comment in `render.yaml`). Set the secret variables in the dashboard: `FRONTEND_ORIGIN` (the Vercel URL), and `MUDRIK_LLM_PROVIDER=openai` + `OPENAI_API_KEY` if chat should work live (or `anthropic` + `ANTHROPIC_API_KEY`). `MUDRIK_SECRET` is generated. Then create the first Mudrik admin from your laptop with the same `DATABASE_URL` in `.env` (`python -m scripts.create_mudrik_admin ...`).
 3. The image installs CPU torch and ultralytics for the reference-screenshot detector (about 2 GB). On a 512 MB instance (Render free) set the build argument / environment variable `WITH_DETECTOR=0`: the image skips torch, idles at about 70 MB, and screenshot uploads still apply measured colors with the visible warning "UI detector unavailable". If the free instance runs out of memory, use Hugging Face Spaces (Docker, port 7860: set `PORT=7860`) or a paid Render instance.
 
 **Frontend (Vercel):**

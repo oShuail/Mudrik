@@ -1,24 +1,32 @@
-"""Public demo data: three demo studios, their accounts and four example projects.
+"""Public demo data: three demo app studios, one demo design office, their accounts, and example projects.
 
-Everything here is labelled demo data: invented studios ("Mudrik Demo Studio ..."), the team's own
-test estimates, sample past projects. No real company, price or person.
+Everything here is labelled demo data: invented studios and an invented office ("Mudrik Demo ..."), the
+team's own test estimates, sample past projects. No real company, price or person.
 
-Step 1, database (studios, catalogs, AI context, accounts). Needs the database URL in the
-environment (the Render "External Database URL" for the public site). Safe to run again: studios
-are refreshed in place, existing accounts and their passwords are kept.
+Step 1, database (studios, the office, catalogs, AI context, accounts). Needs the database URL in the
+environment (the Render "External Database URL" for the public site). Safe to run again: studios are
+refreshed in place, existing accounts and their passwords are kept.
 
     DATABASE_URL=... python -m scripts.seed_demo db
 
 New passwords are generated and written only to the git-ignored file .env.demo-accounts (mode 600);
 they are never printed. Restart the API afterwards so it reads the new studios.
 
-Step 2, example projects through the public API (real LLM calls on the server; costs a few cents):
+Step 2, example projects through the public API: four app projects (real LLM calls on the server; a few
+cents) and two villa briefs (no LLM):
 
     python -m scripts.seed_demo projects --api https://mudrik-api.onrender.com
 
-Signs in as the shared visitor client and the studio reviewers from .env.demo-accounts and leaves
-one project in each state: approved, changes requested (pinned comments), waiting, draft.
-Skipped when the visitor already has projects.
+Signs in as the shared visitor client and the reviewers from .env.demo-accounts and leaves one app
+project in each state (approved, changes requested with pinned comments, waiting, draft), a villa brief
+to play with and a villa brief waiting in the office's inbox. Skipped when the visitor already has projects.
+
+Before a demo session (testers change the shared examples), start them over:
+
+    DATABASE_URL=... python -m scripts.seed_demo reset --api https://mudrik-api.onrender.com
+
+It deletes the shared visitor's projects (and what was sent from them) in the database, then builds the
+examples again. Accounts, studios and anything other people created are not touched.
 """
 from __future__ import annotations
 
@@ -108,6 +116,38 @@ STUDIOS = {
         },
     },
 }
+
+# One demo engineering design office (real estate): villa needs briefs and the house preview.
+OFFICES = {
+    'demo-villas': {
+        'name': 'Mudrik Demo Office · Villas',
+        'settings': {'design_fee': {'method': 'percent_of_build', 'rate': 3.0},
+                     'services': 'Demo office (invented for the Mudrik demo): villa needs brief, concept design, '
+                                 'permit drawings, supervision. Team test values.'},
+        'context': {
+            'summary': ('Demo design office (invented for the Mudrik demo). Designs single-family villas in Riyadh: '
+                        'it starts from the client\'s needs brief and the preliminary house preview, then does the '
+                        'concept, the engineering drawings and the building permit.'),
+            'can_do': ['Single-family villas in Riyadh, one plot', 'Villas with a basement, an upper annex and a lift',
+                       'Separate men\'s and women\'s majlis, a ground-floor room for elderly parents',
+                       'Modern, Najdi and classic facades', 'Standard and premium finishes'],
+            'cannot_do': ['Apartment buildings and commercial buildings', 'Plots outside Riyadh',
+                          'Interior design and furniture', 'Selling or financing the house'],
+            'notes': 'Design fee: 3% of the construction cost (team test value). The office confirms every number '
+                     'at the first meeting.',
+        },
+    },
+}
+
+# Two example villa briefs: (key, office, final state, the client's message, house look). No LLM needed.
+VILLAS = [
+    ('narjis', 'demo-villas', 'draft',
+     'عندي أرض 600 م² في النرجس، 20 في 30، على شارع 20. أبي فلة لعائلتي، سبعة أشخاص، مجلس رجال ونساء، '
+     'والميزانية حدود مليونين و200 ألف.', None),
+    ('malqa', 'demo-villas', 'waiting',
+     'عندي أرض 625 م² في الملقا، 25 في 25، زاوية على شارعين 20 و15. عائلة ستة أشخاص، مجلس رجال ونساء، '
+     'وأبي قبو 250 متر، والميزانية 3 مليون', 'najdi'),
+]
 
 # Four example projects: (key, studio, final state, messages). Clear briefs; Arabic and English.
 PROJECTS = [
@@ -211,11 +251,23 @@ def seed_db() -> int:
         ensure_user(f'admin@{short}.{DOMAIN}', 'admin', f'{spec["name"]} admin', slug)
         ensure_user(f'reviewer@{short}.{DOMAIN}', 'reviewer', f'{spec["name"]} reviewer', slug)
 
+    for slug, spec in OFFICES.items():
+        if slug not in set(companies.ids()):
+            companies.create_company(spec['name'], slug, 'real_estate', status='approved')
+        with engine.begin() as conn:
+            conn.execute(update(db.companies).where(db.companies.c.id == slug).values(
+                name=spec['name'], sector='real_estate', sectors=['real_estate'], status='approved'))
+        companies.set_settings(slug, spec['settings'])
+        companies.set_context(slug, spec['context'])
+        short = slug.removeprefix('demo-')
+        ensure_user(f'admin@{short}.{DOMAIN}', 'admin', f'{spec["name"]} admin', slug)
+        ensure_user(f'reviewer@{short}.{DOMAIN}', 'reviewer', f'{spec["name"]} reviewer', slug)
+
     ensure_user(VISITOR, 'client', 'Demo visitor')
     ensure_user(MUDRIK_ADMIN, 'mudrik_admin', 'Mudrik admin')
     if new_passwords:
         _write_accounts(new_passwords)
-    print(f'Studios ready: {", ".join(STUDIOS)}. New accounts: {len(new_passwords)} '
+    print(f'Studios ready: {", ".join([*STUDIOS, *OFFICES])}. New accounts: {len(new_passwords)} '
           f'(passwords in {ACCOUNTS_FILE.name}, not printed). Database: {engine.dialect.name}. '
           'Restart the API so it reads the studios.')
     return 0
@@ -264,6 +316,42 @@ def _build(api: Api, studio: str, messages: list[str]) -> dict:
     raise RuntimeError(f'No prototype after 5 messages (last route {body.get("route")}: {body.get("reply", "")[:120]})')
 
 
+def _villa(client: Api, slug: str, final: str, message: str, look: str | None, key: str) -> dict:
+    brief = client.call('POST', '/briefs', {'studio': slug})
+    view = client.call('POST', f"/briefs/{brief['id']}/messages", {'text': message, 'expected_version': None})
+    if view['state'] != 'editing':
+        raise RuntimeError(f"{key}: the brief still asks questions (state {view['state']})")
+    if look:
+        view = client.call('POST', f"/briefs/{brief['id']}/design", {'design': look, 'expected_version': view['version']})
+    if final == 'waiting':
+        client.call('POST', f"/briefs/{brief['id']}/submit", {'expected_version': view['version'], 'reviewed': True})
+    print(f"{key}: villa brief, {view['board']['total_m2']} m2, {view['board']['house']['design']} look, "
+          f"{'sent to the ' + slug + ' inbox' if final == 'waiting' else 'left to edit'}")
+    return view
+
+
+def reset(base: str | None, http=None) -> int:
+    """Delete the shared visitor's projects and what was sent from them, then (with --api) build them again."""
+    if not os.getenv('DATABASE_URL'):
+        sys.exit('Set DATABASE_URL to the database to reset (the public one: Render External Database URL).')
+    from sqlalchemy import delete, select
+
+    from backend.db import schema as db
+    from backend.db.schema import make_engine
+
+    engine = make_engine()
+    with engine.begin() as conn:
+        uid = conn.execute(select(db.users.c.id).where(db.users.c.email == VISITOR)).scalar()
+        if uid is None:
+            sys.exit(f'{VISITOR} does not exist: run the db step first.')
+        sids = conn.execute(select(db.sessions.c.id).where(db.sessions.c.client_id == uid)).scalars().all()
+        for table in (db.re_uploads, db.submissions, db.messages, db.spec_versions):
+            conn.execute(delete(table).where(table.c.session_id.in_(sids)))
+        conn.execute(delete(db.sessions).where(db.sessions.c.id.in_(sids)))
+    print(f'{VISITOR}: {len(sids)} projects deleted.')
+    return seed_projects(base, http) if base else 0
+
+
 def seed_projects(base: str, http=None) -> int:
     creds = _read_accounts()
     if VISITOR not in creds:
@@ -274,6 +362,8 @@ def seed_projects(base: str, http=None) -> int:
     if mine:
         print(f'{VISITOR} already has {len(mine)} projects: skipped.')
         return 0
+    for key, slug, final, message, look in VILLAS:
+        _villa(client, slug, final, message, look, key)
     for key, slug, final, messages in PROJECTS:
         t0 = time.perf_counter()
         view = _build(client, slug, messages)
@@ -321,8 +411,12 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser('db', help='studios, catalogs, AI context and accounts (needs DATABASE_URL)')
     pr = sub.add_parser('projects', help='example projects through the API')
     pr.add_argument('--api', required=True, help='API base URL, e.g. https://mudrik-api.onrender.com')
+    rs = sub.add_parser('reset', help="delete the visitor's projects (needs DATABASE_URL), then rebuild them with --api")
+    rs.add_argument('--api', help='API base URL; without it the projects are only deleted')
     args = p.parse_args(argv)
-    return seed_db() if args.step == 'db' else seed_projects(args.api)
+    if args.step == 'db':
+        return seed_db()
+    return seed_projects(args.api) if args.step == 'projects' else reset(args.api)
 
 
 if __name__ == '__main__':
