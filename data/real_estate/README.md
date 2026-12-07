@@ -287,15 +287,15 @@ Issues:
 
 `notebooks/01_eda_riyadh.ipynb` runs top to bottom on a fresh kernel and saves seven charts to `figures/`. Headlines: thin cells need a fallback; MOJ mixes types; built units sell at about 1.7–1.8× land per m²; the city median is moved by mix, not only prices; gross rental yield is about 3–6% (apartments 4.3%, villas 4.5%); land price varies about 90-fold across districts (150 to 13,750 SAR/m²); Riyadh almost disappears from MOJ after 2025-Q1. The asking-vs-sold finding waits for Bayut data.
 
-## Zoning rules verification (R2.16)
+## Zoning rules verification (RE-H5, was R2.16)
 
 Every rule in `clean/zoning_rules.json` stays `verified: false` until **someone other than the person who extracted it** checks it.
 
-1. `python data/real_estate/scripts/09_zoning_checklist.py make` writes `reports/zoning_checklist.csv`: 36 rows, one per number, with the PDF and page (villa 15, apartment building 9, Amanah form 12).
+1. `python data/real_estate/scripts/09_zoning_checklist.py make` writes `reports/zoning_checklist.csv`: 42 rows, one per number, with the PDF and page (villa 15, apartment building 9, Amanah form 12, and 6 room minimums from MOMAH section 5-1-4 used by `room_sizes.csv`). `make` refuses to overwrite a checklist that already has checks in it.
 2. A 20-minute screen share with Abdulrhman or Rawan: Reham reads the row, the checker finds it on the page, types what the page says in `page_says`, `ok` = yes or no, and their name in `checked_by`.
-3. `python data/real_estate/scripts/09_zoning_checklist.py apply` sets `verified: true` and `verified_by` on a building type only when all its rows are `yes` and none were checked by the extractor. Rows marked `no` are printed: fix the JSON, then run `make` and check those rows again. Refresh the checksum after any change.
+3. `python data/real_estate/scripts/09_zoning_checklist.py apply` sets `verified: true` and `verified_by` on a building type only when all its rows are `yes` and none were checked by the extractor. Rows marked `no` are printed: fix the JSON, then run `make` and check those rows again. Refresh the checksum after any change. The 6 `room_minimums` rows are reported but not stored in a JSON: write the result in card 11.
 
-**MOMAH 2024 vs the Amanah form.** They disagree on villa ground coverage (75% vs 60%), first floor (75% vs 65%), upper annex, height (14 m vs 12 m) and neighbour setback (1.5 m vs 2 m). Until the Amanah answers the question in `_meta.stricter_until_answered` (by phone, or in the R1.2 interviews), the engine uses the **stricter** value and shows both numbers with their sources.
+**MOMAH 2024 vs the Amanah form.** They disagree on villa ground coverage (75% vs 60%), first floor (75% vs 65%), upper annex, height (14 m vs 12 m) and neighbour setback (1.5 m vs 2 m). Until the Amanah answers the question in `_meta.stricter_until_answered` (by phone, or in the office interviews, RE-E1), the engine uses the **stricter** value and shows both numbers with their sources.
 
 ## Still to do by hand
 
