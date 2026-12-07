@@ -88,6 +88,8 @@ class SubmissionStore:
     def submit(self, sid: str, expected_version: int, reviewed: bool) -> dict:
         if not reviewed:
             raise NotReviewed('Tick "I reviewed the features and screens" before sending')
+        if self.repo.sector(sid) == 'real_estate':
+            return self._submit_brief(sid, expected_version)
         with self._lock:
             _, company_id = self.repo.owner(sid)
             if company_id is None:
@@ -120,6 +122,35 @@ class SubmissionStore:
             self._insert(sub)
             return deepcopy(sub)
 
+    def _submit_brief(self, sid: str, expected_version: int) -> dict:
+        """Real estate: freeze the brief and its board (computed with the office's design fee) for the
+        office's review. The office approves the brief and the preview together (RE-O3, RE-O7)."""
+        from backend.real_estate import board as board_mod
+        with self._lock:
+            _, company_id = self.repo.owner(sid)
+            if company_id is None:
+                raise TransitionError('This brief has no office to send it to')
+            company = self.companies.get(company_id)
+            if not self.companies.is_open(company):
+                raise TransitionError('This office is not accepting briefs right now')
+            session = self.repo.get(sid)
+            if session['state'] not in (State.EDITING, State.READY):
+                raise TransitionError(f"{session['state'].value} cannot be submitted")
+            path = [State.READY, State.SUBMITTED] if session['state'] == State.EDITING else [State.SUBMITTED]
+            self.repo.transition(sid, path, expected_version)
+            spec = self.repo.get_version(sid, expected_version)['spec']
+            board = board_mod.compute(spec, company['settings']['design_fee'])
+            sub = {
+                'id': str(uuid4()), 'session_id': sid, 'company_id': company_id, 'sector': 'real_estate',
+                'version': expected_version, 'brief': spec.model_dump(mode='json'), 'board': board,
+                'history': [{k: v for k, v in e.items() if k != 'spec'} for e in self.repo.list_versions(sid)],
+                'submitted_at': _now(), 'status': 'submitted', 'review_started_at': None,
+                'decision': None, 'comments': [], 'estimate_overrides': [],
+                'notified': 'inbox only (no email provider configured)',
+            }
+            self._insert(sub)
+            return deepcopy(sub)
+
     def withdraw(self, sid: str, expected_version: int) -> dict:
         with self._lock:
             sub = self._current(sid)
@@ -135,7 +166,8 @@ class SubmissionStore:
         """Back to editing after changes were requested or the proposal was declined."""
         with self._lock:
             state = self.repo.get(sid)['state']
-            if state not in (State.CHANGES, State.DECLINED):
+            reopenable = (State.CHANGES, State.DECLINED) + ((State.APPROVED,) if self.repo.sector(sid) == 'real_estate' else ())
+            if state not in reopenable:
                 raise TransitionError(f'{state.value} cannot be reopened')
             self.repo.transition(sid, [State.EDITING], expected_version)
 
@@ -165,6 +197,9 @@ class SubmissionStore:
             subs = [self._from_row(r) for r in conn.execute(q.order_by(db.submissions.c.submitted_at.desc())).mappings()]
         rows = []
         for s in subs:
+            if s['sector'] == 'real_estate':
+                rows.append(_brief_row(s, now))
+                continue
             flags = [f['feature_id'] for f in s['scope']['feasibility'] if f['status'] != 'supported']
             review = [f.get('title') or f['id'] for f in s['spec']['features'] if f['status'] == 'needs_review']
             waiting_until = datetime.fromisoformat((s['decision'] or {}).get('at') or s.get('withdrawn_at') or now.isoformat())
@@ -202,10 +237,15 @@ class SubmissionStore:
                 raise DecisionInvalid('Give the client a reason for declining')
             if decision == 'request_changes' and not comments:
                 raise DecisionInvalid('Pin at least one comment to a feature or a screen')
-            targets = {'feature': {f['id'] for f in sub['spec']['features']},
-                       'screen': {s['id'] for s in sub['spec']['screens']}, 'general': {''}}
+            if sub['sector'] == 'real_estate':
+                targets = {'floor': {f['key'] for f in sub['board']['floors']},
+                           'block': {b['id'] for b in sub['board']['preview']['blocks']},
+                           'space': {sp['id'] for f in sub['board']['floors'] for sp in f['spaces']}, 'general': {''}}
+            else:
+                targets = {'feature': {f['id'] for f in sub['spec']['features']},
+                           'screen': {s['id'] for s in sub['spec']['screens']}, 'general': {''}}
             for c in comments:
-                if c['target_id'] not in targets[c['target_type']]:
+                if c['target_id'] not in targets.get(c['target_type'], set()):
                     raise DecisionInvalid(f"{c['target_type']} {c['target_id']} is not in this proposal")
             path = ([State.IN_REVIEW] if sub['status'] == 'submitted' else []) + [DECISIONS[decision]]
             self.repo.transition(sub['session_id'], path, None)
@@ -220,6 +260,25 @@ class SubmissionStore:
                                                   'by': reviewer, 'at': at})
             self._save(sub)
             return sub
+
+
+def _brief_row(s: dict, now) -> dict:
+    """An inbox row for a real estate brief, in the same shape as an app proposal's row."""
+    b, brief = s['board'], s['brief']
+    cost = b.get('cost') or {}
+    waiting_until = datetime.fromisoformat((s['decision'] or {}).get('at') or s.get('withdrawn_at') or now.isoformat())
+    district = brief['land'].get('district') or ''
+    return {
+        'id': s['id'], 'session_id': s['session_id'], 'sector': 'real_estate',
+        'app_name': brief['meta'].get('title') or district, 'category': 'villa',
+        'version': s['version'], 'status': s['status'], 'submitted_at': s['submitted_at'],
+        'days_waiting': (waiting_until - datetime.fromisoformat(s['submitted_at'])).days,
+        'budget_fit': {'within': 'within_budget', 'may_exceed': 'may_exceed', 'over': 'over_budget'}.get(cost.get('budget_check'), 'no_budget'),
+        'estimate': {'sar_min': cost.get('build', {}).get('low'), 'sar_max': cost.get('build', {}).get('high'),
+                     'total_m2': b.get('total_m2'), 'allowed_m2': b.get('allowed_total_m2')},
+        'budget_sar_max': brief['budget'].get('max_sar'),
+        'risk_flags': sum(1 for f in b.get('flags', []) if f['level'] == 'warn'),
+    }
 
 
 def client_view(sub: dict | None) -> dict | None:

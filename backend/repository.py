@@ -34,6 +34,18 @@ class VersionConflict(ValueError):
     """The caller's expected version is not the latest, or the session cannot take edits. 409."""
 
 
+def _spec_models() -> dict:
+    from backend.real_estate.brief_schemas import BriefSpec
+    return {'app_maker': AppSpec, 'real_estate': BriefSpec}
+
+
+SPEC_MODELS = _spec_models()
+
+
+def spec_model(session: dict):
+    return SPEC_MODELS[session.get('sector', 'app_maker')]
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -72,12 +84,16 @@ class InMemoryRepository:
 
     # ---- sessions -------------------------------------------------------
     def create(self, spec: AppSpec | None = None, mode: str = 'fixture', client_id: str | None = None,
-               company_id: str | None = None) -> dict:
+               company_id: str | None = None, sector: str = 'app_maker') -> dict:
         """Create a session. With a spec it starts in editing at v1; without one it starts in intake.
-        ``client_id`` owns it; ``company_id`` is the studio it is made for (its catalog prices it)."""
+        ``client_id`` owns it; ``company_id`` is the studio it is made for (its catalog prices it).
+        ``sector``: app_maker sessions hold App Specs, real_estate sessions hold Brief Specs; versions,
+        undo, impact staging and the state machine are the same for both."""
+        if sector not in SPEC_MODELS:
+            raise ValueError(f'Unknown sector {sector}')
         sid = str(uuid4())
         session = {'id': sid, 'state': State.INTAKE, 'mode': mode, 'versions': [], 'messages': [],
-                   'created_at': _now(), 'client_id': client_id, 'company_id': company_id}
+                   'created_at': _now(), 'client_id': client_id, 'company_id': company_id, 'sector': sector}
         with self._lock:
             self._sessions[sid] = session
             self._message_locks[sid] = threading.Lock()
@@ -101,6 +117,10 @@ class InMemoryRepository:
     def get(self, sid: str) -> dict:
         with self._lock:
             return deepcopy(self._session(sid))
+
+    def sector(self, sid: str) -> str:
+        with self._lock:
+            return self._session(sid).get('sector', 'app_maker')
 
     def set_state(self, sid: str, target: State) -> State:
         with self._lock:
@@ -160,7 +180,7 @@ class InMemoryRepository:
             else:
                 self._check_writable(session, expected_version, True)
             proposal = dict(id=str(uuid4()), kind=kind, details=deepcopy(details))
-            validated = AppSpec.model_validate(candidate)
+            validated = spec_model(session).model_validate(candidate)
             session['state'] = move(session['state'], State.IMPACT)
             session['pending'] = proposal
             session['candidate'] = validated
@@ -210,12 +230,12 @@ class InMemoryRepository:
             raise VersionConflict(f'Expected version {expected_version} but latest is {latest}')
 
     @staticmethod
-    def _append(session: dict, spec: AppSpec | dict, summary: str, change_type: str, created_by: str,
+    def _append(session: dict, spec, summary: str, change_type: str, created_by: str,
                 restored_from: int | None = None) -> dict:
         number = len(session['versions']) + 1
-        data = spec.model_dump(mode='json') if isinstance(spec, AppSpec) else deepcopy(spec)
+        data = spec.model_dump(mode='json') if hasattr(spec, 'model_dump') else deepcopy(spec)
         data['spec_version'] = number
-        validated = AppSpec.model_validate(data)  # never store an invalid spec
+        validated = spec_model(session).model_validate(data)  # never store an invalid spec
         parent = None if number == 1 else number - 1
         # undo_to: which version Undo restores from here. undo() overrides it so repeated Undo
         # walks back through history instead of toggling between two versions.
@@ -282,9 +302,11 @@ class SqlRepository(InMemoryRepository):
                                  .order_by(db.spec_versions.c.version)).mappings().all()
             mrows = conn.execute(select(db.messages).where(db.messages.c.session_id == sid)
                                  .order_by(db.messages.c.id)).mappings().all()
+        sector = row['sector'] or 'app_maker'
+        model = SPEC_MODELS[sector]
         session = {'id': sid, 'state': State(row['state']), 'mode': row['mode'], 'created_at': row['created_at'],
-                   'client_id': row['client_id'], 'company_id': row['company_id'],
-                   'versions': [{'version': v['version'], 'spec': AppSpec.model_validate(v['spec']),
+                   'client_id': row['client_id'], 'company_id': row['company_id'], 'sector': sector,
+                   'versions': [{'version': v['version'], 'spec': model.model_validate(v['spec']),
                                  'parent_version': v['parent_version'], 'undo_to': v['undo_to'],
                                  'change_summary': v['change_summary'], 'change_type': v['change_type'],
                                  'created_by': v['created_by'], 'restored_from': v['restored_from'],
@@ -294,7 +316,7 @@ class SqlRepository(InMemoryRepository):
                                  **(m['extra'] or {})} for m in mrows]}
         if row['pending'] is not None:
             session['pending'] = row['pending']
-            session['candidate'] = AppSpec.model_validate(row['candidate'])
+            session['candidate'] = model.model_validate(row['candidate'])
         self._sessions[sid] = session
         self._message_locks.setdefault(sid, threading.Lock())
         self._saved[sid] = (len(session['versions']), len(session['messages']))
@@ -311,7 +333,7 @@ class SqlRepository(InMemoryRepository):
                       updated_at=_now())
         with self.engine.begin() as conn:
             if new:
-                conn.execute(insert(db.sessions).values(id=sid, client_id=s.get('client_id'),
+                conn.execute(insert(db.sessions).values(id=sid, client_id=s.get('client_id'), sector=s.get('sector', 'app_maker'),
                                                         company_id=s.get('company_id'), created_at=s['created_at'], **values))
             else:
                 conn.execute(update(db.sessions).where(db.sessions.c.id == sid).values(**values))
@@ -330,9 +352,9 @@ class SqlRepository(InMemoryRepository):
 
     # ---- writes ------------------------------------------------------------
     def create(self, spec: AppSpec | None = None, mode: str = 'fixture', client_id: str | None = None,
-               company_id: str | None = None) -> dict:
+               company_id: str | None = None, sector: str = 'app_maker') -> dict:
         with self._lock:
-            sid = super().create(spec, mode, client_id, company_id)['id']
+            sid = super().create(spec, mode, client_id, company_id, sector)['id']
             try:
                 self._flush(sid, new=True)
             except BaseException:

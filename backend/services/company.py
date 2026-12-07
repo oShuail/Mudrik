@@ -121,7 +121,8 @@ class UnknownCompany(KeyError):
 
 SLUG = re.compile(r'^[a-z0-9][a-z0-9-]{1,62}$')
 SAMPLE_SOURCE = 'Sample catalog (data/demo_company): edit it or import your own CSV'
-OPEN_SECTORS = ('app_maker',)  # real_estate comes later (same dashboard, its own spec and catalog)
+OPEN_SECTORS = ('app_maker', 'real_estate')  # real_estate: engineering design offices (backend/real_estate)
+FEE_METHODS = ('percent_of_build', 'per_m2')
 STATUSES = ('pending', 'approved', 'rejected')
 CONTEXT_LIMITS = {'summary': 2000, 'notes': 2000}
 EMPTY_CONTEXT = {'summary': '', 'can_do': [], 'cannot_do': [], 'notes': ''}
@@ -141,6 +142,19 @@ def clean_context(ctx: dict) -> dict:
             raise ValueError(f'{key}: at most 80 lines of 300 characters')
         out[key] = items
     return out
+
+
+def clean_settings(raw: dict) -> dict:
+    """Design office settings (RE-O3, RE-O5). The design fee is the office's own number: a % of the build
+    cost or SAR per m2; None until the office sets it."""
+    fee = raw.get('design_fee') or None
+    if fee:
+        method, rate = fee.get('method'), fee.get('rate')
+        if method not in FEE_METHODS or not isinstance(rate, (int, float)) or not (0 < rate <= (30 if method == 'percent_of_build' else 2000)):
+            raise ValueError('Design fee: a method (percent_of_build or per_m2) and a positive rate')
+        fee = {'method': method, 'rate': float(rate)}
+    services = str(raw.get('services') or '').strip()[:1000]
+    return {'design_fee': fee, 'services': services}
 
 
 def context_text(company: dict) -> str:
@@ -176,8 +190,9 @@ class CompanyStore:
     # ---- create (team only, through scripts/create_studio.py) ---------------------------------
     def create_company(self, name: str, slug: str, sector: str = 'app_maker', status: str = 'approved',
                        application: dict | None = None, context: dict | None = None) -> str:
-        """A new company with exactly one sector, started from the sample catalog, rates and past
-        projects. Companies made by the team start approved; applications start pending."""
+        """A new company with exactly one sector. An app development company starts from the sample
+        catalog, rates and past projects; a design office (real_estate) starts with no design fee set
+        (it enters its own). Companies made by the team start approved; applications start pending."""
         slug = slug.strip().lower()
         if not SLUG.match(slug):
             raise ValueError('Link name: 2 to 63 lowercase letters, digits or dashes')
@@ -186,7 +201,7 @@ class CompanyStore:
         if sector not in SECTORS:
             raise ValueError(f'Sector must be one of {SECTORS}')
         if sector not in OPEN_SECTORS:
-            raise ValueError('Real estate companies are coming soon; only app development companies can join now')
+            raise ValueError(f'{sector} companies are not open yet')
         if status not in STATUSES:
             raise ValueError(f'Status must be one of {STATUSES}')
         context = clean_context(context or {})
@@ -201,14 +216,16 @@ class CompanyStore:
         with self._lock, self.engine.begin() as conn:
             if conn.execute(select(db.companies.c.id).where(db.companies.c.slug == slug)).first():
                 raise ValueError(f'A studio with the link name {slug} already exists')
+            app = sector == 'app_maker'
             conn.execute(insert(db.companies).values(
                 id=slug, slug=slug, name=name.strip(), sectors=[sector], sector=sector, status=status,
-                context=context, application=application or {}, review=None,
-                profile=profile, catalog_source=SAMPLE_SOURCE, created_at=_now()))
-            self._write_catalog(conn, slug, catalog)
-            self._write_rates(conn, slug, rates_rows)
-            for i, p in enumerate(projects):
-                conn.execute(insert(db.past_projects).values(company_id=slug, id=p['id'], position=i, project=p))
+                context=context, application=application or {}, review=None, settings={},
+                profile=profile, catalog_source=SAMPLE_SOURCE if app else '', created_at=_now()))
+            if app:
+                self._write_catalog(conn, slug, catalog)
+                self._write_rates(conn, slug, rates_rows)
+                for i, p in enumerate(projects):
+                    conn.execute(insert(db.past_projects).values(company_id=slug, id=p['id'], position=i, project=p))
         return slug
 
     @staticmethod
@@ -251,7 +268,7 @@ class CompanyStore:
         company = {'id': row['id'], 'slug': row['slug'], 'name': row['name'], 'sector': sector, 'sectors': [sector],
                    'status': row['status'] or 'approved', 'context': {**EMPTY_CONTEXT, **dict(row['context'] or {})},
                    'application': dict(row['application'] or {}), 'review': row['review'],
-                   'created_at': row['created_at'],
+                   'settings': clean_settings(row['settings'] or {}), 'created_at': row['created_at'],
                    'profile': dict(row['profile']), 'catalog': [dict(c) for c in cat],
                    'catalog_source': row['catalog_source'], 'rates': [dict(r) for r in rts],
                    'past_projects': [dict(p) for p in past]}
@@ -316,6 +333,14 @@ class CompanyStore:
                 conn.execute(delete(t).where(t.c.company_id == company_id))
             conn.execute(delete(db.companies).where(db.companies.c.id == company_id))
         self._changed(company_id)
+
+    def set_settings(self, company_id: str, settings: dict) -> dict:
+        """A design office's own settings: its design fee (method and rate) and the services it offers."""
+        clean = clean_settings(settings)
+        with self._lock, self.engine.begin() as conn:
+            conn.execute(update(db.companies).where(db.companies.c.id == company_id).values(settings=clean))
+        self._changed(company_id)
+        return clean
 
     def set_context(self, company_id: str, ctx: dict) -> dict:
         context = clean_context(ctx)

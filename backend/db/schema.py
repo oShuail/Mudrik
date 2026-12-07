@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from sqlalchemy import (JSON, Column, Float, ForeignKey, Integer, MetaData, String, Table, Text, create_engine,
+from sqlalchemy import (JSON, Column, Float, ForeignKey, Integer, LargeBinary, MetaData, String, Table, Text, create_engine,
                         event, text)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import Engine
@@ -42,6 +42,7 @@ companies = Table(
     Column('context', Json, nullable=True),            # what the company can and cannot do, for the AI chat
     Column('application', Json, nullable=True),        # what the company sent when it applied
     Column('review', Json, nullable=True),             # Mudrik admin decision: by, at, reason
+    Column('settings', Json, nullable=True),           # design office: design fee and services (real estate)
 )
 
 users = Table(
@@ -87,6 +88,7 @@ sessions = Table(
     Column('company_id', String(64), ForeignKey(f'{SCHEMA}.companies.id'), nullable=True),
     Column('state', String(30), nullable=False),
     Column('mode', String(10), nullable=False),
+    Column('sector', String(30), nullable=True),  # app_maker (App Spec) or real_estate (Brief Spec); NULL = app_maker
     Column('pending', Json, nullable=True),
     Column('candidate', Json, nullable=True),
     _now_col(),
@@ -130,6 +132,18 @@ submissions = Table(
     Column('submitted_at', String(40), nullable=False),
 )
 
+re_uploads = Table(
+    're_uploads', meta,  # RE-R4: the plot sketch and photos of houses the client likes (display only)
+    Column('id', String(36), primary_key=True),
+    Column('session_id', String(36), ForeignKey(f'{SCHEMA}.sessions.id'), nullable=False),
+    Column('kind', String(10), nullable=False),
+    Column('name', String(200), nullable=False),
+    Column('content_type', String(60), nullable=False),
+    Column('size', Integer, nullable=False),
+    Column('data', LargeBinary, nullable=False),
+    _now_col(),
+)
+
 app_secrets = Table(
     'app_secrets', meta,
     Column('name', String(60), primary_key=True),
@@ -137,7 +151,7 @@ app_secrets = Table(
 )
 
 TABLES = [companies, users, catalog_rows, rates, past_projects, sessions, spec_versions, messages, submissions,
-          app_secrets]
+          re_uploads, app_secrets]
 
 
 def database_url() -> str:
@@ -172,7 +186,8 @@ def make_engine(url: str | None = None) -> Engine:
     return engine
 
 
-ADDED_COLUMNS = {'companies': ['sector', 'status', 'context', 'application', 'review']}
+ADDED_COLUMNS = {'companies': ['sector', 'status', 'context', 'application', 'review', 'settings'],
+                 'sessions': ['sector']}
 
 
 def init_db(engine: Engine) -> None:

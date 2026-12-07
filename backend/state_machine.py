@@ -35,6 +35,7 @@ ALLOWED: dict[State, set[State]] = {
     State.CHANGES: {State.EDITING},
     State.WITHDRAWN: {State.EDITING},
     State.DECLINED: {State.EDITING},  # company default "reopen as draft" (build spec section 11)
+    State.APPROVED: {State.EDITING},  # real estate: the client reopens an approved brief; it needs a new approval
 }
 
 # No spec change of any kind is accepted in these states; enforced by the API, not the UI.

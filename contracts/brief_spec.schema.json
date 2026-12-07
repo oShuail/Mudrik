@@ -1,0 +1,606 @@
+{
+  "$defs": {
+    "Assumption": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "text_ar": {
+          "maxLength": 300,
+          "title": "Text Ar",
+          "type": "string"
+        },
+        "text_en": {
+          "default": "",
+          "maxLength": 300,
+          "title": "Text En",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text_ar"
+      ],
+      "title": "Assumption",
+      "type": "object"
+    },
+    "BriefMeta": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "default": "",
+          "maxLength": 120,
+          "title": "Title",
+          "type": "string"
+        },
+        "language": {
+          "default": "ar",
+          "enum": [
+            "ar",
+            "en"
+          ],
+          "title": "Language",
+          "type": "string"
+        },
+        "city": {
+          "const": "Riyadh",
+          "default": "Riyadh",
+          "title": "City",
+          "type": "string"
+        },
+        "property_type": {
+          "const": "villa",
+          "default": "villa",
+          "title": "Property Type",
+          "type": "string"
+        }
+      },
+      "title": "BriefMeta",
+      "type": "object"
+    },
+    "Budget": {
+      "additionalProperties": false,
+      "properties": {
+        "max_sar": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 500000000,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Sar"
+        }
+      },
+      "title": "Budget",
+      "type": "object"
+    },
+    "Family": {
+      "additionalProperties": false,
+      "properties": {
+        "people": {
+          "anyOf": [
+            {
+              "maximum": 40,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "People"
+        },
+        "adults": {
+          "anyOf": [
+            {
+              "maximum": 40,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Adults"
+        },
+        "children": {
+          "anyOf": [
+            {
+              "maximum": 40,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Children"
+        },
+        "elderly": {
+          "default": 0,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Elderly",
+          "type": "integer"
+        },
+        "majlis": {
+          "anyOf": [
+            {
+              "enum": [
+                "separate",
+                "one"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Majlis"
+        },
+        "staff": {
+          "items": {
+            "enum": [
+              "maid",
+              "driver"
+            ],
+            "type": "string"
+          },
+          "title": "Staff",
+          "type": "array"
+        },
+        "elevator": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Elevator"
+        }
+      },
+      "title": "Family",
+      "type": "object"
+    },
+    "Floor": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "enum": [
+            "basement",
+            "ground",
+            "first",
+            "upper_annex"
+          ],
+          "title": "Key",
+          "type": "string"
+        },
+        "spaces": {
+          "items": {
+            "$ref": "#/$defs/Space"
+          },
+          "maxItems": 60,
+          "title": "Spaces",
+          "type": "array"
+        },
+        "gross_m2": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 20000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gross M2"
+        },
+        "use": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Use",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "Floor",
+      "type": "object"
+    },
+    "Land": {
+      "additionalProperties": false,
+      "properties": {
+        "district": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "District"
+        },
+        "area_m2": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 20000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Area M2"
+        },
+        "frontage_m": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 200,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frontage M"
+        },
+        "depth_m": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 200,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Depth M"
+        },
+        "streets": {
+          "items": {
+            "$ref": "#/$defs/Street"
+          },
+          "maxItems": 4,
+          "title": "Streets",
+          "type": "array"
+        }
+      },
+      "title": "Land",
+      "type": "object"
+    },
+    "Note": {
+      "additionalProperties": false,
+      "description": "Arrangement wishes that don't change any area (\"majlis next to the entrance\"). The office reads\nthem; the preview keeps its default zone order (RE-A5).",
+      "properties": {
+        "id": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 300,
+          "title": "Text",
+          "type": "string"
+        },
+        "target": {
+          "default": "",
+          "maxLength": 60,
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "Note",
+      "type": "object"
+    },
+    "OpenQuestion": {
+      "additionalProperties": false,
+      "properties": {
+        "slot": {
+          "maxLength": 40,
+          "title": "Slot",
+          "type": "string"
+        },
+        "text_ar": {
+          "maxLength": 300,
+          "title": "Text Ar",
+          "type": "string"
+        },
+        "text_en": {
+          "default": "",
+          "maxLength": 300,
+          "title": "Text En",
+          "type": "string"
+        }
+      },
+      "required": [
+        "slot",
+        "text_ar"
+      ],
+      "title": "OpenQuestion",
+      "type": "object"
+    },
+    "Space": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 60,
+          "minLength": 1,
+          "pattern": "^[a-z0-9_-]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "room": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Room",
+          "type": "string"
+        },
+        "label_ar": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Label Ar",
+          "type": "string"
+        },
+        "label_en": {
+          "default": "",
+          "maxLength": 80,
+          "title": "Label En",
+          "type": "string"
+        },
+        "zone": {
+          "enum": [
+            "guest",
+            "family",
+            "private",
+            "service",
+            "circulation",
+            "parking"
+          ],
+          "title": "Zone",
+          "type": "string"
+        },
+        "count": {
+          "default": 1,
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        },
+        "each_m2": {
+          "exclusiveMinimum": 0,
+          "maximum": 500,
+          "title": "Each M2",
+          "type": "number"
+        },
+        "source": {
+          "default": "",
+          "maxLength": 300,
+          "title": "Source",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 300,
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "room",
+        "label_ar",
+        "zone",
+        "each_m2"
+      ],
+      "title": "Space",
+      "type": "object"
+    },
+    "Street": {
+      "additionalProperties": false,
+      "properties": {
+        "side": {
+          "enum": [
+            "front",
+            "left",
+            "right",
+            "rear"
+          ],
+          "title": "Side",
+          "type": "string"
+        },
+        "width_m": {
+          "exclusiveMinimum": 0,
+          "maximum": 120,
+          "title": "Width M",
+          "type": "number"
+        }
+      },
+      "required": [
+        "side",
+        "width_m"
+      ],
+      "title": "Street",
+      "type": "object"
+    },
+    "Style": {
+      "additionalProperties": false,
+      "properties": {
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Tags",
+          "type": "array"
+        },
+        "finish": {
+          "default": "standard",
+          "enum": [
+            "standard",
+            "premium"
+          ],
+          "title": "Finish",
+          "type": "string"
+        },
+        "upload_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 11,
+          "title": "Upload Ids",
+          "type": "array"
+        }
+      },
+      "title": "Style",
+      "type": "object"
+    },
+    "Upload": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "sketch",
+            "photo"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Name",
+          "type": "string"
+        },
+        "content_type": {
+          "default": "",
+          "maxLength": 60,
+          "title": "Content Type",
+          "type": "string"
+        },
+        "size": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Size",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "kind"
+      ],
+      "title": "Upload",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "brief-1.0",
+      "default": "brief-1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "spec_version": {
+      "default": 1,
+      "minimum": 1,
+      "title": "Spec Version",
+      "type": "integer"
+    },
+    "meta": {
+      "$ref": "#/$defs/BriefMeta"
+    },
+    "land": {
+      "$ref": "#/$defs/Land"
+    },
+    "family": {
+      "$ref": "#/$defs/Family"
+    },
+    "floors": {
+      "items": {
+        "$ref": "#/$defs/Floor"
+      },
+      "maxItems": 4,
+      "title": "Floors",
+      "type": "array"
+    },
+    "budget": {
+      "$ref": "#/$defs/Budget"
+    },
+    "style": {
+      "$ref": "#/$defs/Style"
+    },
+    "uploads": {
+      "items": {
+        "$ref": "#/$defs/Upload"
+      },
+      "maxItems": 11,
+      "title": "Uploads",
+      "type": "array"
+    },
+    "notes": {
+      "items": {
+        "$ref": "#/$defs/Note"
+      },
+      "maxItems": 40,
+      "title": "Notes",
+      "type": "array"
+    },
+    "assumptions": {
+      "items": {
+        "$ref": "#/$defs/Assumption"
+      },
+      "maxItems": 30,
+      "title": "Assumptions",
+      "type": "array"
+    },
+    "open_questions": {
+      "items": {
+        "$ref": "#/$defs/OpenQuestion"
+      },
+      "maxItems": 20,
+      "title": "Open Questions",
+      "type": "array"
+    }
+  },
+  "title": "BriefSpec",
+  "type": "object"
+}
