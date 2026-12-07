@@ -1,0 +1,141 @@
+{
+  "_meta": {
+    "what": "RE-H3: every cost and fee line in the needs brief, each pointing to one table row. Built by scripts/11_brief_cost_lines.py; values are copied from the tables, never typed.",
+    "area": "total_built_m2 = gross area of all floors: ground, first, upper annex and basement (the permit fee counts all of them, dev_assumptions building_permit_fee).",
+    "screen_text_ar": "التكلفة للبناء فقط بدون الأرض، وبدون أتعاب التصميم. الأرقام تقديرية والمكتب يعتمدها.",
+    "screen_text_en": "Construction only, without land and without the design fee. Estimates; the office confirms them."
+  },
+  "lines": [
+    {
+      "id": "build_cost",
+      "label_ar": "تكلفة البناء التقريبية",
+      "label_en": "Construction cost (estimate)",
+      "formula": "total_built_m2 x low_sar_m2 to total_built_m2 x high_sar_m2 of the brief's finish",
+      "default_finish": "standard",
+      "finishes": {
+        "standard": {
+          "low_sar_m2": 4100,
+          "high_sar_m2": 4800,
+          "table": "clean/build_costs.csv",
+          "row": {
+            "type": "villa",
+            "finish": "standard",
+            "year": 2026
+          },
+          "source": "Knight Frank via Zawya",
+          "note": "Kingdom-wide consultant range; construction only (no land)"
+        },
+        "premium": {
+          "low_sar_m2": 6000,
+          "high_sar_m2": 8700,
+          "table": "clean/build_costs.csv",
+          "row": {
+            "type": "villa",
+            "finish": "premium",
+            "year": 2026
+          },
+          "source": "Knight Frank via Zawya",
+          "note": "Knight Frank calls it high-end"
+        }
+      },
+      "not_offered": {
+        "economy": "No published source (build_costs.csv row left empty); ask the offices in RE-E1. Until then the brief offers standard and premium only."
+      },
+      "includes": "construction only: no land, no design fee, no furniture",
+      "basement": "priced at the same rate as the floors above; the office sets the real basement cost"
+    },
+    {
+      "id": "permit_fee",
+      "label_ar": "رسوم رخصة البناء",
+      "label_en": "Building permit fee",
+      "formula": "total_built_m2 x value",
+      "value": 3.0,
+      "unit": "SAR per m2 of total built area",
+      "table": "clean/dev_assumptions.json",
+      "item": "building_permit_fee",
+      "source": "MOMAH, لائحة رسوم الخدمات البلدية, table 1 item 1-1 (page 9), Riyadh in category 1 (table 2, page 21), Articles 3 and 5 (page 4)",
+      "source_url": "https://momah.gov.sa/sites/default/files/2025-11/layht%20rswm%20alkhdmat%20albldyt.pdf",
+      "confidence": "high",
+      "applies_to": "Riyadh city (Riyadh Amanah is category 1); built area counts annexes, roof units, basement, projections and all floors; permit valid 3 years"
+    },
+    {
+      "id": "occupancy_certificate",
+      "label_ar": "شهادة إتمام البناء",
+      "label_en": "Occupancy certificate",
+      "formula": "flat",
+      "value": 200,
+      "unit": "SAR",
+      "table": "clean/dev_assumptions.json",
+      "item": "building_permit_fee (note)",
+      "source": "MOMAH, لائحة رسوم الخدمات البلدية, table 1 item 1-1 (page 9), Riyadh in category 1 (table 2, page 21), Articles 3 and 5 (page 4)",
+      "source_url": "https://momah.gov.sa/sites/default/files/2025-11/layht%20rswm%20alkhdmat%20albldyt.pdf",
+      "check": "Read from the note of building_permit_fee, not its own item."
+    },
+    {
+      "id": "design_fee",
+      "label_ar": "أتعاب التصميم",
+      "label_en": "Design fee",
+      "formula": "set by the office",
+      "value": null,
+      "unit": "% of build cost",
+      "table": "clean/dev_assumptions.json",
+      "item": "design_supervision_fee",
+      "set_by": "Each office enters its own method and rate in its workspace (RE-O3). Mudrik shows the office's number, not one of ours.",
+      "open": "Interviews (RE-E1) ask whether offices charge per m2 or a % of build cost; until then no default."
+    }
+  ],
+  "excluded_items": [
+    {
+      "item": "rett",
+      "reason": "Real estate transaction tax is paid on a sale. A family building its own home on its own plot doesn't sell anything."
+    },
+    {
+      "item": "rett_first_home",
+      "reason": "Relief on the sale tax for first-home buyers; no sale in a self-build brief."
+    },
+    {
+      "item": "rer_transfer_fee",
+      "reason": "Title transfer fee; the plot is already the client's."
+    },
+    {
+      "item": "white_land_fee",
+      "reason": "Applies to undeveloped land of 5,000 m2 or more per plot or owner; a villa plot is far below that."
+    },
+    {
+      "item": "brokerage_commission",
+      "reason": "Broker fee on a sale; developers only."
+    },
+    {
+      "item": "sales_marketing",
+      "reason": "Selling units; developers only."
+    },
+    {
+      "item": "offplan_escrow",
+      "reason": "Wafi off-plan sales; developers only."
+    },
+    {
+      "item": "offplan_reservation_cap",
+      "reason": "Wafi off-plan sales; developers only."
+    },
+    {
+      "item": "offplan_payment_stages",
+      "reason": "Wafi off-plan sales; developers only."
+    },
+    {
+      "item": "financing_base_rate",
+      "reason": "Developer financing. A family's home loan is a different product and is not in the brief."
+    },
+    {
+      "item": "financing_margin",
+      "reason": "Developer financing; same reason."
+    },
+    {
+      "item": "build_time_project",
+      "reason": "Contractor durations for projects, not one villa."
+    },
+    {
+      "item": "build_time_villa",
+      "reason": "Not a cost. Low confidence (one developer article); can be shown later as information, not in the cost lines."
+    }
+  ]
+}
