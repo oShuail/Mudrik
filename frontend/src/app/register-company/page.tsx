@@ -1,6 +1,6 @@
 'use client';
-// A company applies to join Mudrik: company details, ONE sector (app development now; real estate is
-// shown as coming soon and cannot be picked), and the company's first admin account. The application is
+// A company applies to join Mudrik: company details, ONE sector (an app development company or an
+// engineering design office for villas), and the company's first admin account. The application is
 // "pending" until a Mudrik admin accepts it (/admin); meanwhile the admin can sign in and set up.
 import {useState, type FormEvent} from 'react';
 import Icon from '../../components/platform/Icon';
@@ -8,7 +8,7 @@ import Logo from '../../components/platform/Logo';
 import {AuthFailure, applyCompany} from '../../lib/auth';
 import {usePlatformLang} from '../../lib/usePlatformLang';
 
-const SECTORS = [{id: 'app_maker', icon: 'phone', open: true}, {id: 'real_estate', icon: 'building', open: false}] as const;
+const SECTORS = [{id: 'app_maker', icon: 'phone', open: true}, {id: 'real_estate', icon: 'building', open: true}] as const;
 const toSlug = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 63);
 
 export default function RegisterCompanyPage() {
@@ -26,7 +26,7 @@ export default function RegisterCompanyPage() {
     setBusy(true); setError('');
     try {
       await applyCompany({
-        company_name: v('company_name'), slug, sector: 'app_maker', admin_name: v('admin_name'),
+        company_name: v('company_name'), slug, sector: d.get('sector') === 'real_estate' ? 'real_estate' : 'app_maker', admin_name: v('admin_name'),
         admin_email: v('admin_email'), password: String(d.get('password') ?? ''), phone: v('phone'), website: v('website'),
         commercial_registration: v('cr'), description: v('description'),
       });
@@ -55,7 +55,7 @@ export default function RegisterCompanyPage() {
               <div className="mk-sector-pick" role="radiogroup" aria-label={r.sector}>
                 {SECTORS.map(s => (
                   <label key={s.id} className="mk-sector-option" data-disabled={!s.open || undefined}>
-                    <input type="radio" name="sector" value={s.id} defaultChecked={s.open} disabled={!s.open} />
+                    <input type="radio" name="sector" value={s.id} defaultChecked={s.id === 'app_maker'} disabled={!s.open} />
                     <span className="mk-feature-icon"><Icon name={s.icon} size={20} /></span>
                     <span><strong>{r.sectors[s.id]}</strong>{!s.open && <span className="mk-badge">{r.soon}</span>}
                       <small>{r.sectorBody[s.id]}</small></span>

@@ -29,7 +29,12 @@
 5. **Team test company:** `python -m scripts.seed_dev_studio` creates or refreshes *Mudrik Dev Studio*, a
    coffee-shop app builder (Starbucks-style ordering, Apple Pay, mada, loyalty, wallet, government
    integrations) with its AI context filled in. Sign in as `dev@mudrik.studio` / `MudrikDev2026`. Safe to rerun.
-6. **Clients** sign up at `/signup`, or open a company's link `http://localhost:3000/start/<slug>`.
+6. **Team test design office (real estate):** `python -m scripts.seed_dev_office` creates or refreshes
+   *Mudrik Dev Office* (villas in Riyadh, design fee 3% of the build cost as a test value). Sign in as
+   `office@mudrik.studio` / `MudrikDev2026`; its client link is `/start/mudrik-dev-office`. Design offices can
+   also register themselves at `/register-company` (sector: engineering design office) and wait for a Mudrik admin.
+7. **Clients** sign up at `/signup`, or open a company's link `http://localhost:3000/start/<slug>`. On the AI chat
+   page the **App | Villa** switch picks the side: an app studio starts an app project, a design office a villa brief.
 
 ## Try the whole loop
 The AI chat is on hold (Abdulrhman is finishing it), so a new project stays in intake until the chat makes its first prototype. To test everything after the chat today, run the browser tests (they use a test-only fixture project): see `frontend/tests/e2e/README.md`.
@@ -43,6 +48,7 @@ The AI chat is on hold (Abdulrhman is finishing it), so a new project stays in i
 | Item | Status |
 |---|---|
 | Fresh clone to running app in ≤ 5 commands | Done: `git clone`, `.env`, the two terminal commands, `create_mudrik_admin`. Needs a teammate run on another machine. |
+| Real estate (RE-O10) | Same API image and URL: the image copies the 4 small files the brief reads (`backend/Dockerfile`), checked against `clean_checksums.txt` at start; a missing file answers 503 on `/briefs/*` only and App Maker keeps working. `GET /real-estate/health` says whether it is available. |
 | Accounts | Clients sign up (`POST /auth/signup`); companies apply (`POST /companies/apply`, pending until a Mudrik admin accepts them at `/admin`); Mudrik admins come from `scripts/create_mudrik_admin.py`, then the dashboard. PBKDF2 passwords, HMAC-signed 7-day tokens (`MUDRIK_SECRET`). |
 | Each client's and each studio's data isolated | Every project route checks the project belongs to the signed-in client; every `/company` route filters by the signed-in studio. Someone else's project or submission answers 404 (tested). Only studio admins change the catalog, rates, profile and past projects. |
 | Persistence | Done: Supabase Postgres through `DATABASE_URL` (SQLite file when unset). Sessions, versions, messages, pending changes, submissions, decisions, studios, catalogs, rates, past projects and users. A restart loses nothing (tested). |

@@ -7,6 +7,7 @@ import AppShell from '../../../components/platform/AppShell';
 import Icon from '../../../components/platform/Icon';
 import {EmptyState, PageHeader} from '../../../components/platform/PageParts';
 import {ApiError, createIntakeSession, getStudio, type Studio} from '../../../lib/api';
+import {BRIEF_PAGE, startBrief} from '../../../lib/brief';
 import {isMudrik, isStudio, loginUrl, useUser} from '../../../lib/auth';
 import {PICKED_STUDIO, openProject} from '../../../lib/projects';
 import {useShellLang} from '../../../lib/usePlatformLang';
@@ -27,6 +28,11 @@ function Start() {
   const start = async () => {
     setBusy(true); setError('');
     try {
+      if (studio && studio !== 'missing' && studio.sector === 'real_estate') {
+        const brief = await startBrief(slug);   // a design office: the client starts a villa brief
+        window.location.assign(BRIEF_PAGE(brief.id));
+        return;
+      }
       const s = await createIntakeSession(slug);
       openProject(s.id);
       window.location.assign('/workspace');
@@ -54,7 +60,7 @@ function Start() {
               <Icon name="plus" size={18} />{a.startButton}</button>
           </div>
         )}
-        <p className="mk-note"><Icon name="chat" size={14} />{a.chatOnHold}</p>
+        {studio.sector !== 'real_estate' && <p className="mk-note"><Icon name="chat" size={14} />{a.chatOnHold}</p>}
         {error && <p className="mk-login-warn" role="alert">{error}</p>}
       </section>
     </div>

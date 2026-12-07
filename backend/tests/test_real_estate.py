@@ -134,6 +134,21 @@ def test_first_message_gives_the_right_land_family_and_budget(g):
     assert b['allowed']['total_m2'] == g['allowed']['total_m2'] and b['total_m2'] == g['total_built_m2']
 
 
+EN_MESSAGES = {
+    'BR01': 'I have a 600 m2 plot in Al Narjis, 20 by 30, on a 20 m street. A villa for my family of 7, separate majlis, budget 2.2 million SAR',
+    'BR02': 'My plot in Al Qura is 400 m2, 20 by 20 on a 12 m street. A villa for me and my wife and our two kids, and my mother lives with us and cannot use stairs. Budget 1.3 million',
+    'BR03': 'I have a 625 m2 corner plot, 25 by 25, streets 20 and 15. Family of 9 with my father. Two majlis and a 250 m2 basement for parking. Budget 4.2 million SAR',
+}
+
+
+@pytest.mark.parametrize('g', GOLD, ids=[g['id'] for g in GOLD])
+def test_the_same_briefs_in_english(g):
+    spec = intake.build(intake.extract(EN_MESSAGES[g['id']]), load(), 'en')
+    b = board.compute(spec)
+    assert b['allowed']['total_m2'] == g['allowed']['total_m2'] and b['total_m2'] == g['total_built_m2']
+    assert spec.budget.max_sar == g['budget_sar_max'] and spec.family.elderly == g['family']['elderly']
+
+
 def test_english_message_and_money_words():
     d = intake.extract('I have a 600 m2 plot in Al Narjis, 20 by 30, on a 20 m street. Family of 7, budget 2.2 million SAR')
     assert (d['area_m2'], d['frontage_m'], d['depth_m'], d['street_widths'], d['people'], d['budget_sar']) == \

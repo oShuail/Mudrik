@@ -8,6 +8,8 @@ import EditPanel from '../../components/EditPanel';
 import Icon from '../../components/platform/Icon';
 import {PageHeader, StateBadge, appName} from '../../components/platform/PageParts';
 import {createIntakeSession, getSession, listStudios, sendMessage, type SessionView, type Studio} from '../../lib/api';
+import {BRIEF_PAGE, startBrief} from '../../lib/brief';
+import {BRIEF_TEXT} from '../../lib/briefText';
 import {PICKED_STUDIO, currentProjectId, rememberProject} from '../../lib/projects';
 import type {AppSpec} from '../../lib/contracts';
 import {isFromPreview, type ToPreview} from '../../lib/previewBridge';
@@ -16,9 +18,12 @@ import {useShellLang} from '../../lib/usePlatformLang';
 type Line = {who: 'you' | 'bot'; text: string; route?: string};
 
 export default function Workspace() {
-  const {f, t, a} = useShellLang();
+  const {f, t, a, lang} = useShellLang();
   const w = f.workspace;
-  const [studios, setStudios] = useState<Studio[] | null>(null);
+  const rb = BRIEF_TEXT[lang];
+  const [sector, setSector] = useState<'app_maker' | 'real_estate'>('app_maker');
+  const [allStudios, setAllStudios] = useState<Studio[] | null>(null);
+  const studios = allStudios ? allStudios.filter(x => (x.sector ?? 'app_maker') === sector) : null;
   const [picked, setPicked] = useState('');
   const activeSession = useRef<string | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -65,12 +70,24 @@ export default function Workspace() {
   // The studio a new project is made for: the one from its /start/<studio> link, else the client picks.
   useEffect(() => {
     listStudios().then(list => {
-      setStudios(list);
-      const saved = window.localStorage.getItem(PICKED_STUDIO);
-      setPicked(list.some(x => x.slug === saved) ? saved! : list.length === 1 ? list[0].slug : '');
-    }).catch(() => setStudios([]));
+      setAllStudios(list);
+      const saved = list.find(x => x.slug === window.localStorage.getItem(PICKED_STUDIO));
+      if (saved) { setSector(saved.sector === 'real_estate' ? 'real_estate' : 'app_maker'); setPicked(saved.slug); }
+      else { const apps = list.filter(x => (x.sector ?? 'app_maker') === 'app_maker'); setPicked(apps.length === 1 ? apps[0].slug : ''); }
+    }).catch(() => setAllStudios([]));
   }, []);
   const pick = (slug: string) => { setPicked(slug); window.localStorage.setItem(PICKED_STUDIO, slug); };
+  // RE-O2: the App Maker | Real estate switch. Same page, same sign-in; a design office starts a villa brief.
+  const switchSector = (next: 'app_maker' | 'real_estate') => {
+    setSector(next);
+    const list = (allStudios ?? []).filter(x => (x.sector ?? 'app_maker') === next);
+    setPicked(list.length === 1 ? list[0].slug : '');
+  };
+  const startVilla = async () => {
+    setBusy(true);
+    try { const brief = await startBrief(picked); window.location.assign(BRIEF_PAGE(brief.id)); }
+    catch (e) { say(e instanceof Error ? e.message : String(e)); setBusy(false); }
+  };
 
   // Reopen the project the other platform pages are showing (projects, preview, editor, versions).
   useEffect(() => {
@@ -111,6 +128,12 @@ export default function Workspace() {
     <main className="mk-page mk-ws">
       <PageHeader title={t.nav.chat} subtitle={w.subtitle} actions={
         <>
+          <div className="mk-segment" role="group" aria-label={rb.sectorHint} data-section="sector-switch">
+            <button type="button" aria-pressed={sector === 'app_maker'} data-sector="app_maker" onClick={() => switchSector('app_maker')}>
+              <Icon name="phone" size={16} /><span>{rb.sector.app}</span></button>
+            <button type="button" aria-pressed={sector === 'real_estate'} data-sector="real_estate" onClick={() => switchSector('real_estate')}>
+              <Icon name="building" size={16} /><span>{rb.sector.villa}</span></button>
+          </div>
           <label className="mk-field mk-studio-pick">
             <span className="mk-sr">{a.chooseStudio}</span>
             <select value={picked} onChange={e => pick(e.target.value)} data-action="studio" aria-label={a.chooseStudio} disabled={busy || !studios?.length}>
@@ -118,8 +141,13 @@ export default function Workspace() {
               {(studios ?? []).map(x => <option key={x.slug} value={x.slug} title={x.summary}>{x.name}</option>)}
             </select>
           </label>
-          <button type="button" className="mk-btn mk-btn-primary mk-btn-sm" data-action="new-chat" disabled={busy || !picked}
-            title={picked ? undefined : a.pickFirst} onClick={() => begin(() => createIntakeSession(picked), w.started)}><Icon name="plus" size={18} />{w.newChat}</button>
+          {sector === 'real_estate' ? (
+            <button type="button" className="mk-btn mk-btn-primary mk-btn-sm" data-action="new-brief" disabled={busy || !picked}
+              title={picked ? undefined : a.pickFirst} onClick={() => void startVilla()}><Icon name="plus" size={18} />{rb.newBrief}</button>
+          ) : (
+            <button type="button" className="mk-btn mk-btn-primary mk-btn-sm" data-action="new-chat" disabled={busy || !picked}
+              title={picked ? undefined : a.pickFirst} onClick={() => begin(() => createIntakeSession(picked), w.started)}><Icon name="plus" size={18} />{w.newChat}</button>
+          )}
         </>
       } />
       <div className="mk-ws-grid">

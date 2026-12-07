@@ -106,6 +106,32 @@ Recorded 7 Dec 2026 in the review sandbox (Linux, Python 3.13, Next dev server, 
 | Full browser flow: checkbox, lock warning, send, 409 on edit, withdraw, resend, studio sign-in, inbox, review, request changes, client sees comment, reopen | `proposal.e2e.mjs` | 14/14 checks |
 | Backend + ML suites | `pytest backend/tests ml/tests` | 520 passed, 4 skipped |
 
+## 8. Real estate: brief, preview and office approval (RE-E4)
+
+Command: `python -m scripts.replay_briefs --out /tmp/re_replay.json` (in process, throwaway SQLite database, no LLM: the deterministic Arabic/English reader). Inputs: the 3 hand-worked demo briefs (`data/real_estate/gold/re_demo_briefs.json`, RE-H2) and the 20 scripted edits (`data/real_estate/gold/re_scripted_edits.json`). Measured on 7 Dec 2026.
+
+| Brief | Question rounds | First message to board | Engine = hand-worked (allowed per floor, parking, floor areas, total, cost range, permit fee, budget check, preview inside) | "Add a bedroom" | Preview inside after a bedroom and a basement | Send, approve, edit after approval |
+|---|---|---|---|---|---|---|
+| BR01 | 0 | 24.7 ms | yes | 25.9 m², card first: yes | yes | sent → approved (stamp) → draft |
+| BR02 | 0 | 14.6 ms | yes | 25.9 m², card first: yes | yes | sent → approved (stamp) → draft |
+| BR03 | 0 | 20.2 ms | yes | 25.9 m², card first: yes | yes | sent → approved (stamp) → draft |
+
+Short first messages that need questions (the client answers what was asked, one reply per round):
+
+| First message | Rounds | Result |
+|---|---|---|
+| عندي أرض في النرجس وأبي أبني فلة لعائلتي | 1 | full brief |
+| أبي فلة على أرض 400 متر | 1 | full brief |
+| I want to build a villa for my family in Riyadh | 1 | full brief |
+
+Scripted edits: **20/20** take the expected route (direct, impact card, or clarifying options); **0** edits that change area or cost were applied directly (the diff guard sends every area, floor, basement, finish or parking change to the impact card).
+
+What this does not show:
+- The 20 edits are team-written for the engine tests, not the RE-H4 set of ~300 messages written by people and labelled blind; the real estate change classifier is not trained (RE-O8), so routing is rule based plus the diff guard.
+- The rule values are still `verified: false` (RE-H5) and use the stricter Amanah values until the Amanah answers; room sizes come from 5 ROSHN plans (RE-H1). The numbers are right against the hand-worked briefs, not against a real office's brief: no office interviews yet (RE-E1).
+- No LLM in this run. With `MUDRIK_LLM_PROVIDER` set, the provider only fills facts the reader didn't find; it has not been measured here.
+- The workflow page's demo numbers (450 m², 1.85 to 2.16 M SAR, fee 1,350) are hand estimates without stairs, corridors and walls; the engine and the hand-worked brief give 522.3 m², 2,141,430 to 2,507,040 SAR and a 1,566.9 SAR permit fee.
+
 ## Deferred: needs an API key or a real LLM
 These are postponed, not complete. They need a provider and credentials, or a local model:
 - 3.3 live acceptance on 10 gold scenarios (`scripts/chat_to_spec_gold.py --n 10`).

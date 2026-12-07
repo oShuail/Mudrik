@@ -77,13 +77,22 @@ def extract(text: str) -> dict:
     d: dict = {}
     # basement first, so its area isn't read as the plot's
     m = re.search(r'(قبو|بدروم|سرداب|basement)[^\d]{0,15}(\d+(?:\.\d+)?)\s*(?:م²|م2|متر|م\b|m2|m²|sqm|square)?\s*([^،,.\n]*)', t, re.I)
+    before = re.search(r'(\d+(?:\.\d+)?)\s*(?:م²|م2|متر|m2|m²|sqm|square met\w*)\s*(basement)\s*([^،,.\n]*)', t, re.I)
+    if before and not m:
+        m = before
+        d['basement_m2'] = float(m.group(1))
+        use = m.group(3).strip()
+        if use:
+            d['basement_use'] = use[:200]
+        t = t[:m.start()] + ' ' + t[m.end():]
+        m = None
     if m:
         d['basement_m2'] = float(m.group(2))
         use = m.group(3).strip()
         if use:
             d['basement_use'] = use[:200]
         t = t[:m.start()] + ' ' + t[m.end():]
-    elif re.search(r'قبو|بدروم|سرداب|basement', t, re.I) and not re.search(r'(بدون|بلا|ما ?نبي|لا ?نبي|no|without)\s*(قبو|بدروم|basement)', t, re.I):
+    elif 'basement_m2' not in d and re.search(r'قبو|بدروم|سرداب|basement', t, re.I) and not re.search(r'(بدون|بلا|ما ?نبي|لا ?نبي|no|without)\s*(قبو|بدروم|basement)', t, re.I):
         d['basement_wanted'] = True
     m = re.search(r'(\d+(?:\.\d+)?)\s*(?:في|x|×|\*|by)\s*(\d+(?:\.\d+)?)', t, re.I)
     if m:
@@ -97,7 +106,7 @@ def extract(text: str) -> dict:
             d['area_m2'] = float(m.group(1))
     widths = [float(x) for x in re.findall(r'(?:شارع|street|road)\s*(?:عرضه|عرض|بعرض|width)?\s*(\d+(?:\.\d+)?)', t, re.I)]
     widths += [float(x) for x in re.findall(r'(\d+(?:\.\d+)?)\s*(?:m|م)?\s*(?:wide )?street', t, re.I)]
-    two = re.search(r'شارعين\s*(\d+)\s*(?:و|and)\s*(\d+)', t)
+    two = re.search(r'(?:شارعين|شوارع|streets|roads)\s*(?:of|عرض|بعرض)?\s*(\d+(?:\.\d+)?)\s*(?:m|م)?\s*(?:و|and|&|,|،)\s*(\d+(?:\.\d+)?)', t, re.I)
     if two:
         widths = [float(two.group(1)), float(two.group(2))]
     if widths:
@@ -170,10 +179,13 @@ def answer_bare_numbers(text: str, asked: list[str], known: dict, used: dict | N
     taken = []
     for v in (used or {}).values():
         taken += [float(x) for x in (v if isinstance(v, list) else [v]) if isinstance(x, (int, float)) and not isinstance(x, bool)]
+    still = set(missing(known))           # only slots still missing after what this reply already said
+    asked = [a for a in asked if a in still]
     money = _money(t)
-    if money and 'budget' in asked and 'budget_sar' not in known:
+    if money and 'budget' in asked:
         out['budget_sar'] = money
-        t = re.sub(NUM + r'?\s*(مليونين|ملايين|مليون|million)', ' ', t, flags=re.I)
+    t = re.sub(NUM + r'?\s*(?:مليونين|ملايين|مليون|million)(?:\s*(?:و|and)\s*(?:' + NUM + r'\s*(?:ألف|الف|آلاف|thousand|k)?|نص|نصف|ربع))?', ' ', t, flags=re.I)
+    t = re.sub(NUM + r'\s*(?:ألف|الف|آلاف|thousand|k)\b', ' ', t, flags=re.I)
     tokens = [_n(x) for x in re.findall(NUM, t)]
     for v in taken:
         if v in tokens:
@@ -192,8 +204,7 @@ def answer_bare_numbers(text: str, asked: list[str], known: dict, used: dict | N
         tokens.remove(hit)
         key = {'people': 'people', 'front_street': 'front_street_m', 'side_street': 'side_street_m',
                'land_area': 'area_m2', 'budget': 'budget_sar'}[slot]
-        if key not in known:
-            out[key] = int(hit) if slot in ('people', 'budget') else hit
+        out[key] = int(hit) if slot in ('people', 'budget') else hit
     return out
 
 

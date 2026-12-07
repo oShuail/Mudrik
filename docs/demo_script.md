@@ -31,3 +31,24 @@ Speaker: whoever owns the live part (suggested: Rawan drives the mouse, Omar tal
 | Page spins more than 10 s | Switch to the backup video at the same step. Keep talking. |
 | Studio inbox empty | Refresh once. Still empty: the API restarted (memory). Use the video. |
 | Studio asks to sign in | Sign in again (`dev@mudrik.studio`); the token lasts 7 days. |
+
+## The real estate close (RE-E3, about 1 minute 40)
+Second sector, same core: a client and an engineering design office agree on the villa's needs before any drawing. Prepare a third window signed in as the office (`office@mudrik.studio` / `MudrikDev2026`, from `python -m scripts.seed_dev_office`) on **Company dashboard**, and a client window on **AI chat** with the **Villa** side picked and **Mudrik Dev Office** chosen.
+
+| Time | On screen | Say |
+|---|---|---|
+| 0:00 | Client: **New brief**, paste *"عندي أرض 600 م² في النرجس، 20 في 30، على شارع 20. أبي فلة لعائلتي، سبعة أشخاص، مجلس رجال ونساء، والميزانية حدود مليونين و200 ألف."* | "The same idea for houses. A family tells the design office what they need, in their own words." |
+| 0:15 | The board and the preview appear: 522.3 m² needed of 936 allowed, 2.14 to 2.51 million SAR, "may exceed the budget". | "Mudrik checks the building rules for this exact plot, builds the rooms they need, and prices it. Every number has a source: the ministry's rules, the room sizes, the cost per square metre." |
+| 0:35 | Point at the preview: guests by the street, family behind, service at the back, the dashed envelope. | "And this is how big the house is on the plot. Blocks and zones only, never a design: the licensed office designs." |
+| 0:50 | Type *"زيد غرفة نوم"*: the impact card shows +25.9 m² and the new cost. Confirm. | "One more bedroom. Before anything changes, the family sees what it costs." |
+| 1:05 | Tick the box, **Send to the office**, confirm. | "They send it, and it locks." |
+| 1:15 | Office window: refresh, open the brief, **Approve the brief and the preview**. | "The office reviews it, with the items the Amanah still has to confirm, and approves it as the starting point for the concept." |
+| 1:30 | Client: the green stamp on the preview; **Download PDF**. | "Same core, a new spec and board, and the office approves. An agreement before anyone draws." |
+
+Fallbacks: if the brief page fails, show `docs/real_estate_workflow.html` and say it is the concept. Numbers to say: 522.3 m² (not the 450 on the workflow page, which has no stairs, corridors or walls).
+
+Prepared answers:
+- *Why would an office pay?* Fewer first meetings and fewer redesigns after the concept; the client arrives with a written brief and a realistic budget. Still to confirm in the office interviews (RE-E1).
+- *Why a massing preview and not AI images?* An image promises a facade nobody agreed to. Blocks from the rules engine show only size and zones, the same every time, and the office approves them.
+- *Why the stricter values?* MOMAH 2024 and the Riyadh Amanah form disagree (75% vs 60% coverage, 14 vs 12 m). Until the Amanah confirms, the brief uses the stricter one and shows both.
+

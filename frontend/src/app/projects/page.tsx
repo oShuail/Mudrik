@@ -6,6 +6,7 @@ import AppShell from '../../components/platform/AppShell';
 import Icon from '../../components/platform/Icon';
 import {EmptyState, PageHeader, StateBadge} from '../../components/platform/PageParts';
 import {listMyProjects, type ProjectSummary} from '../../lib/api';
+import {BRIEF_PAGE} from '../../lib/brief';
 import {closeProject, currentProjectId, openProject, stateGroup, type StateGroup} from '../../lib/projects';
 import {useShellLang} from '../../lib/usePlatformLang';
 
@@ -67,7 +68,7 @@ function Projects() {
           <ul className="mk-project-grid">
             {shown.map(r => (
               <li key={r.id} className="mk-card mk-project" data-current={r.id === current}>
-                <div className="mk-project-art"><Icon name="folder" size={40} /></div>
+                <div className="mk-project-art"><Icon name={r.sector === 'real_estate' ? 'building' : 'folder'} size={40} /></div>
                 <div className="mk-project-body">
                   <h2><bdi>{r.app_name || p.projects.unnamed}</bdi></h2>
                   <p className="mk-muted">
@@ -78,7 +79,7 @@ function Projects() {
                   <StateBadge state={r.state} />
                   {r.id === current && <span className="mk-badge mk-badge-current">{p.projects.current}</span>}
                   <span className="mk-project-actions">
-                    <a className="mk-btn mk-btn-ghost mk-btn-xs" href={r.version ? '/app-preview' : '/workspace'} onClick={() => openProject(r.id)}>
+                    <a className="mk-btn mk-btn-ghost mk-btn-xs" href={r.sector === 'real_estate' ? BRIEF_PAGE(r.id) : r.version ? '/app-preview' : '/workspace'} onClick={() => openProject(r.id)}>
                       {p.projects.open}
                     </a>
                   </span>

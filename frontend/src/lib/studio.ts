@@ -59,9 +59,10 @@ export interface CompanyProfile {
   status: 'pending' | 'approved' | 'rejected'; review: CompanyReview | null; context: StudioContext;
   catalog_source: string; catalog_count: number; rates: {role: string; hourly_rate_sar: number}[];
   past_projects: PastProject[];
+  settings: {design_fee: {method: 'percent_of_build' | 'per_m2'; rate: number} | null; services: string};
   profile: {name: string; minimum_project_sar: number; typical_timeline_weeks: number[]; integrations: string[]; demo_data: boolean};
 }
-export interface NewComment { target_type: 'feature' | 'screen' | 'general'; target_id: string; text: string }
+export interface NewComment { target_type: 'feature' | 'screen' | 'general' | 'floor' | 'block' | 'space'; target_id: string; text: string }
 export interface DecisionBody {
   decision: Decision['decision']; reason?: string; comments?: NewComment[];
   estimate_override?: {sar_min: number; sar_max: number; reason: string} | null;
