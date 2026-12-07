@@ -7,6 +7,7 @@ import Icon from '../../components/platform/Icon';
 import {PageHeader} from '../../components/platform/PageParts';
 import {loginUrl, signOut, useUser} from '../../lib/auth';
 import {useShellLang} from '../../lib/usePlatformLang';
+import {Spinner} from '../../components/platform/Loading';
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000'; // same default as lib/api.ts
 
@@ -46,7 +47,7 @@ function Settings() {
           <p className="mk-muted"><bdi>{API}</bdi></p>
           {health && health !== 'down' && health.storage && <p className="mk-muted">{p.settings.storage}: {a.storage[health.storage] ?? health.storage}</p>}
         </div>
-        {health === null ? <span className="mk-badge">{p.common.loading}</span>
+        {health === null ? <span className="mk-badge"><Spinner size={14} />{p.common.loading}</span>
           : health === 'down' ? <span className="mk-badge mk-badge-closed">{p.settings.serverDown}</span>
           : <span className="mk-badge mk-badge-approved"><Icon name="check" size={14} />{p.settings.serverOk}</span>}
       </section>

@@ -4,6 +4,7 @@ import type {AppSpec} from './contracts';
 import {ApiError, type Decision, type ReviewComment, type SubmissionStatus, type VersionInfo} from './api';
 import {authToken, signOut} from './auth';
 import type {ScopeReport} from './scope';
+import {trackedFetch} from './busy';
 
 const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000'; // same default as lib/api.ts
 
@@ -11,7 +12,7 @@ export async function call<T>(path: string, init: RequestInit = {}): Promise<T> 
   const token = authToken();
   const headers: Record<string, string> = {...(init.body && !(init.body instanceof FormData) ? {'Content-Type': 'application/json'} : {})};
   if (token) headers.Authorization = `Bearer ${token}`;
-  const r = await fetch(base + path, {...init, headers});
+  const r = await trackedFetch(base + path, {...init, headers});
   if (r.status === 401) signOut();
   if (!r.ok) {
     let detail: string = r.statusText;

@@ -4,6 +4,7 @@ import type {ReactNode} from 'react';
 import Icon from './Icon';
 import {useShellLang} from '../../lib/usePlatformLang';
 import {stateGroup, type ProjectStatus} from '../../lib/projects';
+import {LoadingBlock} from './Loading';
 
 export function PageHeader({title, subtitle, actions}: {title: string; subtitle?: string; actions?: ReactNode}) {
   return (
@@ -43,7 +44,7 @@ export function ProjectGate({status, error, children}: {status: ProjectStatus; e
       <a className="mk-btn mk-btn-ghost mk-btn-sm" href="/projects"><Icon name="folder" size={18} />{p.common.goProjects}</a>
     </>
   );
-  if (status === 'loading') return <p className="mk-muted" role="status">{p.common.loading}</p>;
+  if (status === 'loading') return <LoadingBlock label={p.common.loading} />;
   if (status === 'none') return <EmptyState icon="folder" title={p.common.noProjectTitle} body={p.common.noProjectBody}>{links}</EmptyState>;
   if (status === 'missing') return <EmptyState icon="history" title={p.common.missingTitle} body={p.common.missingBody}>{links}</EmptyState>;
   if (status === 'error') return <EmptyState icon="globe" title={p.common.errorTitle} body={error}>{links}</EmptyState>;

@@ -9,6 +9,7 @@ import {listMyProjects, type ProjectSummary} from '../../lib/api';
 import {BRIEF_PAGE} from '../../lib/brief';
 import {closeProject, currentProjectId, openProject, stateGroup, type StateGroup} from '../../lib/projects';
 import {useShellLang} from '../../lib/usePlatformLang';
+import {LoadingBlock} from '../../components/platform/Loading';
 
 type Row = ProjectSummary;
 const FILTERS: ('all' | StateGroup)[] = ['all', 'intake', 'design', 'review', 'approved', 'changes', 'closed'];
@@ -59,7 +60,7 @@ function Projects() {
         ))}
       </div>
 
-      {rows === null ? <p className="mk-muted" role="status">{p.common.loading}</p>
+      {rows === null ? <LoadingBlock label={p.common.loading} lines={4} />
         : rows.length === 0 ? (
           <EmptyState icon="folder" title={p.projects.emptyTitle} body={p.projects.emptyBody}>
             <a className="mk-btn mk-btn-primary mk-btn-sm" href="/workspace"><Icon name="chat" size={18} />{p.common.goChat}</a>

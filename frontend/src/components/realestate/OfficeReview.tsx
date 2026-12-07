@@ -6,11 +6,12 @@
 import {useEffect, useState, type FormEvent} from 'react';
 import Icon from '../platform/Icon';
 import NeedsBoard from './NeedsBoard';
-import Preview3D from './Preview3D';
+import HouseViewer from './house/HouseViewer';
 import {ApiError} from '../../lib/api';
 import {uploadUrl, type Board, type BriefSpec, type PreviewStatus} from '../../lib/brief';
 import {useBriefText} from '../../lib/briefText';
 import {call, decide, startReview, type NewComment} from '../../lib/studio';
+import {LoadingBlock} from '../platform/Loading';
 
 interface BriefSubmission {
   id: string; session_id: string; sector: 'real_estate'; version: number; status: string; submitted_at: string;
@@ -45,7 +46,7 @@ export default function OfficeReview({id, onChanged}: {id: string; onChanged: ()
       .then(s => { setSub(s); onChanged(); }).catch(e => setFailure(errorText(e)));
   }, [id, onChanged]);
 
-  if (!sub) return failure ? <p className="mk-card mk-error" role="alert">{failure}</p> : <p className="mk-muted" role="status">…</p>;
+  if (!sub) return failure ? <p className="mk-card mk-error" role="alert">{failure}</p> : <LoadingBlock lines={4} block={220} />;
   const open = sub.status === 'in_review' || sub.status === 'submitted';
   const pin = (type: 'floor' | 'space' | 'block', tid: string) => {
     if (!open) return;
@@ -77,8 +78,10 @@ export default function OfficeReview({id, onChanged}: {id: string; onChanged: ()
       <section className="mk-card">
         <h2 className="mk-card-title"><Icon name="building" size={18} /> {b.review}: <bdi>{sub.brief.meta.title}</bdi> <span className="mk-badge"><bdi>v{sub.version}</bdi></span>
           <a className="mk-btn mk-btn-ghost mk-btn-xs mk-no-print" href={`/brief/print?sub=${encodeURIComponent(sub.id)}`} target="_blank" rel="noreferrer"><Icon name="doc" size={14} />{b.print}</a></h2>
-        <Preview3D preview={sub.board.preview} status={status} onPin={open ? id2 => pin('block', id2) : undefined}
-          pinned={comments.find(c => c.target_type === 'block')?.target_id ?? null} />
+        {sub.board.house?.available && sub.board.house_options ? (
+          <HouseViewer house={sub.board.house} options={sub.board.house_options} status={status} lockedNote={b.house.officeLook}
+            pinnable={open} onPin={sid => pin('space', sid)} pinned={comments.find(c => c.target_type === 'space')?.target_id ?? null} />
+        ) : <p className="mk-iso-empty mk-muted">{b.house.empty}</p>}
       </section>
       {office.length > 0 && (
         <section className="mk-card" data-section="amanah">

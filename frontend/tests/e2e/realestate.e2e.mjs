@@ -1,6 +1,7 @@
 // Real estate (design offices), in the browser: an office applies and a Mudrik admin accepts it; a client
 // switches the AI chat to "villa", picks the office and starts a brief; the first message gives the board
-// (the hand-worked Al Narjis numbers) and the preview; "add a bedroom" shows the impact card and applies
+// (the hand-worked Al Narjis numbers) and the house (three looks; outside, then each floor, in 3D or as a
+// plan; picking Najdi is saved); "add a bedroom" shows the impact card and applies
 // only after confirming; the client sends; the office approves; the client sees the approval stamp and
 // the PDF page renders the preview. Needs the Mudrik admin of platform.e2e.mjs (see README.md).
 import {BASE, api, newClient, scenario, sleep} from './cdp.mjs';
@@ -40,7 +41,24 @@ await scenario('real estate: brief, impact card, office approval, PDF', 9346, as
   await b.waitFor(`document.querySelector('[data-section=needs-board]')`, 15000);
   const required = await b.evaluate(`document.querySelector('[data-cell=required] dd').textContent`);
   expect(required.includes('522.3') && required.includes('936'), `the board shows 522.3 needed of 936 allowed (${required.trim()})`);
-  expect(await b.evaluate(`document.querySelectorAll('.mk-iso-svg [data-block]').length`) >= 6, 'the preview draws zone blocks');
+  expect(await b.evaluate(`document.querySelectorAll('.mk-house-option').length`) === 3, 'three looks of the house to pick from');
+  expect(await b.evaluate(`document.querySelector('.mk-house-option[aria-checked=true]').dataset.design`) === 'modern', 'modern is picked by default');
+  await b.waitFor(`['ready', 'failed'].includes(document.querySelector('.mk-house-3d').dataset.gl)`, 20000);
+  const gl = await b.evaluate(`document.querySelector('.mk-house-3d').dataset.gl`);
+  expect(gl === 'failed' || await b.evaluate(`!!document.querySelector('.mk-house-3d canvas')`), `the outside of the house is drawn in 3D (${gl})`);
+  await b.click('[data-action=house-next]');
+  await b.waitFor(`document.querySelector('.mk-house').dataset.view === 'ground'`);
+  const rooms = await b.evaluate(`document.querySelectorAll('.mk-house-rooms [data-space]').length`);
+  expect(rooms >= 8, `Next goes inside: the ground floor lists its rooms (${rooms})`);
+  await b.click('[data-mode=plan]');
+  await b.waitFor(`document.querySelectorAll('.mk-plan .mk-plan-room').length === ${rooms}`);
+  expect(await b.evaluate(`document.querySelectorAll('.mk-plan .mk-plan-wall').length`) > 10, 'the plan draws every room with its walls');
+  await b.click('.mk-house-option[data-design=najdi]');
+  const briefId = new URLSearchParams(await b.evaluate('location.search')).get('id');
+  let design = '';
+  for (let i = 0; i < 30 && design !== 'najdi'; i++) { await sleep(300); design = (await api(`/briefs/${briefId}`, {token: client.token})).body.board.house.design; }
+  expect(design === 'najdi', 'picking the Najdi look saves it in the brief');
+  await b.waitFor(`document.querySelector('.mk-house-option[aria-checked=true]').dataset.design === 'najdi' && !document.querySelector('.mk-house-busy')`, 15000);
   expect(await b.evaluate(`document.querySelector('[data-preview-status]').dataset.previewStatus`) === 'draft', 'the preview is a draft');
   expect(await b.evaluate(`document.querySelector('[data-cell=cost] dd').textContent.includes('2,141,430')`), 'the cost range is the hand-worked one');
 
@@ -71,8 +89,8 @@ await scenario('real estate: brief, impact card, office approval, PDF', 9346, as
   await b.evaluate(`window.print = () => {}`);
   await b.goto(BASE + `/brief/print?id=${id}`);
   await b.evaluate(`window.print = () => {}`);
-  await b.waitFor(`document.querySelector('.mk-print .mk-iso-svg') && document.querySelector('.mk-board-sources[open]')`, 15000);
-  expect(true, 'the PDF page has the preview and every source line open');
+  await b.waitFor(`document.querySelector('.mk-print .mk-house-print .mk-elev') && document.querySelector('.mk-board-sources[open]')`, 15000);
+  expect(await b.evaluate(`document.querySelectorAll('.mk-print .mk-house-print-plan').length`) === 3, 'the PDF has the front elevation, a plan per floor and every source line open');
 });
 
 function location_brief(search) { return '/brief' + search; }

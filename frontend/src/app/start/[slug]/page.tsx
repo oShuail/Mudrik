@@ -11,6 +11,7 @@ import {BRIEF_PAGE, startBrief} from '../../../lib/brief';
 import {isMudrik, isStudio, loginUrl, useUser} from '../../../lib/auth';
 import {PICKED_STUDIO, openProject} from '../../../lib/projects';
 import {useShellLang} from '../../../lib/usePlatformLang';
+import {LoadingBlock} from '../../../components/platform/Loading';
 
 function Start() {
   const {a} = useShellLang();
@@ -40,7 +41,7 @@ function Start() {
   };
 
   if (studio === 'missing') return <EmptyState icon="building" title={a.unknownStudio} body={a.unknownStudioBody} />;
-  if (!studio || !ready) return <p className="mk-muted" role="status">…</p>;
+  if (!studio || !ready) return <div className="mk-page mk-page-narrow"><LoadingBlock /></div>;
   const here = `/start/${slug}`;
   return (
     <div className="mk-page mk-page-narrow">

@@ -29,7 +29,7 @@ function browserPath() {
 export async function launch(port = 9333) {
   const profile = mkdtempSync(join(tmpdir(), 'mudrik-e2e-'));
   const proc = spawn(browserPath(), ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
-    '--no-first-run', '--disable-gpu', 'about:blank'], {stdio: 'ignore'});
+    '--no-first-run', '--disable-gpu', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', 'about:blank'], {stdio: 'ignore'});
   let target;
   for (let i = 0; i < 75 && !target; i++) {
     await sleep(200);

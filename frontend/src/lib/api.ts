@@ -2,6 +2,7 @@
 // Every call carries the signed-in user's token (lib/auth.ts); a 401 signs out and opens the sign-in page.
 import type {AppSpec, MessageResult} from './contracts';
 import {authToken, loginUrl, signOut} from './auth';
+import {trackedFetch} from './busy';
 
 const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000';
 
@@ -13,7 +14,7 @@ export class ApiError extends Error {
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const token = authToken();
-  const r = await fetch(base + path, {...options, headers: {
+  const r = await trackedFetch(base + path, {...options, headers: {
     ...(options?.body instanceof FormData ? {} : {'Content-Type': 'application/json'}),
     ...(token ? {Authorization: `Bearer ${token}`} : {}), ...options?.headers}});
   if (r.status === 401 && typeof window !== 'undefined') {
