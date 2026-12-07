@@ -23,6 +23,7 @@ import {
 } from '../../lib/studio';
 import {useUser} from '../../lib/auth';
 import {useShellLang} from '../../lib/usePlatformLang';
+import {LoadingBlock} from '../../components/platform/Loading';
 
 const STATUS_TONE: Record<string, string> = {
   submitted: 'intake', in_review: 'review', approved: 'approved', changes_requested: 'changes', declined: 'closed', withdrawn: 'closed',
@@ -48,7 +49,7 @@ function Review({id, onChanged}: {id: string; onChanged: () => void}) {
       .then(s => { setSub(s); onChanged(); }).catch(e => setFailure(errorText(e)));
   }, [id, onChanged]);
 
-  if (!sub) return failure ? <p className="mk-card mk-error" role="alert">{failure}</p> : <p className="mk-muted" role="status">{p.common.loading}</p>;
+  if (!sub) return failure ? <p className="mk-card mk-error" role="alert">{failure}</p> : <LoadingBlock label={p.common.loading} lines={5} block={160} />;
   const spec = sub.spec, scope = sub.scope;
   const open = sub.status === 'in_review' || sub.status === 'submitted';
   const flagged = scope.feasibility.filter(x => x.status !== 'supported');

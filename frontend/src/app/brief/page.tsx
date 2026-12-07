@@ -8,11 +8,12 @@ import AppShell from '../../components/platform/AppShell';
 import Icon from '../../components/platform/Icon';
 import {PageHeader} from '../../components/platform/PageParts';
 import NeedsBoard from '../../components/realestate/NeedsBoard';
-import Preview3D from '../../components/realestate/Preview3D';
+import HouseViewer from '../../components/realestate/house/HouseViewer';
+import {Dots, LoadingBlock, Spinner} from '../../components/platform/Loading';
 import {ApiError} from '../../lib/api';
 import {
-  decideImpact, fmt, getBrief, pickOption, removeUpload, reopenBrief, restoreBrief, sendBriefMessage, submitBrief,
-  undoBrief, uploadToBrief, uploadUrl, withdrawBrief, type BriefView, type Zone,
+  chooseDesign, decideImpact, fmt, getBrief, pickOption, removeUpload, reopenBrief, restoreBrief, sendBriefMessage, submitBrief,
+  undoBrief, uploadToBrief, uploadUrl, withdrawBrief, type BriefView,
 } from '../../lib/brief';
 import {useBriefText} from '../../lib/briefText';
 import {openProject} from '../../lib/projects';
@@ -42,6 +43,8 @@ function Brief() {
   const [view, setView] = useState<BriefView | null>(null);
   const [failure, setFailure] = useState('');
   const [busy, setBusy] = useState(false);
+  const [doing, setDoing] = useState<string | null>(null);
+  const [sent, setSent] = useState('');
   const [text, setText] = useState('');
   const [reviewed, setReviewed] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -56,15 +59,16 @@ function Brief() {
   useEffect(load, [load]);
   useEffect(() => { const el = logRef.current; if (el) el.scrollTop = el.scrollHeight; }, [view?.messages.length]);
 
-  const run = async (fn: () => Promise<BriefView | {brief: BriefView}>) => {
-    setBusy(true); setFailure('');
+  const run = async (fn: () => Promise<BriefView | {brief: BriefView}>, what = 'other') => {
+    setBusy(true); setDoing(what); setFailure('');
     try { const r = await fn(); setView('brief' in r ? r.brief : r); }
     catch (e) { setFailure(errorText(e)); load(); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setDoing(null); setSent(''); }
   };
+  const spin = (what: string, icon: string, size = 16) => (doing === what ? <Spinner size={size} /> : <Icon name={icon} size={size} />);
 
   if (!id) return <div className="mk-page"><PageHeader title={b.pageTitle} subtitle={b.pageSub} /><p className="mk-card mk-muted">{b.noBrief}</p></div>;
-  if (!view) return <div className="mk-page">{failure ? <p className="mk-card mk-error" role="alert">{failure}</p> : <p className="mk-muted" role="status">…</p>}</div>;
+  if (!view) return <div className="mk-page">{failure ? <p className="mk-card mk-error" role="alert">{failure}</p> : <LoadingBlock lines={6} block={280} />}</div>;
 
   const v = view.version;
   const editing = view.state === 'editing';
@@ -73,11 +77,9 @@ function Brief() {
     const t = text.trim();
     if (!t) return;
     setText('');
-    await run(() => sendBriefMessage(view.id, t, v));
+    setSent(t);
+    await run(() => sendBriefMessage(view.id, t, v), 'send');
   };
-  const zoneAreas: Partial<Record<Zone, number>> = {};
-  view.board?.floors.forEach(f => f.spaces.forEach(s => { zoneAreas[s.zone] = (zoneAreas[s.zone] ?? 0) + s.m2; }));
-  view.board?.floors.forEach(f => { if (f.circulation_m2) zoneAreas.circulation = (zoneAreas.circulation ?? 0) + f.circulation_m2; });
   const sub = view.submission;
   const pending = view.pending;
   const lastAssistant = [...view.messages].reverse().find(m => m.role === 'assistant');
@@ -107,12 +109,14 @@ function Brief() {
                     <div className="mk-options" role="group">
                       {m.options.map(o => (
                         <button key={o.id} type="button" className="mk-btn mk-btn-ghost mk-btn-sm" data-option={o.id} disabled={busy}
-                          onClick={() => run(() => pickOption(view.id, m.id, o.id, v))}>{lang === 'ar' ? o.text_ar : o.text_en}</button>
+                          onClick={() => run(() => pickOption(view.id, m.id, o.id, v), 'option')}>{lang === 'ar' ? o.text_ar : o.text_en}</button>
                       ))}
                     </div>
                   )}
                 </li>
               ))}
+              {doing === 'send' && sent && <li data-who="you" data-kind="sending"><small>{b.you}</small><p dir="auto" style={{whiteSpace: 'pre-line'}}>{sent}</p></li>}
+              {(doing === 'send' || doing === 'option') && <li data-who="bot" className="mk-typing"><small>{b.mudrik}</small><Dots label={b.house.thinking} /></li>}
             </ol>
             {pending && (
               <div className="mk-impact" data-section="impact">
@@ -132,7 +136,7 @@ function Brief() {
                 {pending.details.new_flags.map(f => <p key={f.id} className="mk-flag-warn">{lang === 'ar' ? f.text_ar : f.text_en}</p>)}
                 <div className="mk-admin-actions">
                   <button type="button" className="mk-btn mk-btn-primary mk-btn-sm" data-action="confirm-impact" disabled={busy}
-                    onClick={() => run(() => decideImpact(view.id, pending.id, 'confirm', v))}><Icon name="check" size={16} />{b.confirm}</button>
+                    onClick={() => run(() => decideImpact(view.id, pending.id, 'confirm', v), 'confirm')}>{spin('confirm', 'check')}{b.confirm}</button>
                   <button type="button" className="mk-btn mk-btn-ghost mk-btn-sm" data-action="cancel-impact" disabled={busy}
                     onClick={() => run(() => decideImpact(view.id, pending.id, 'cancel', v))}>{b.cancel}</button>
                 </div>
@@ -143,7 +147,7 @@ function Brief() {
                 <textarea value={text} onChange={e => setText(e.target.value)} dir="auto" rows={2} placeholder={b.placeholder} aria-label={b.placeholder}
                   onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void sendText(); } }} />
                 <button type="submit" className="mk-btn mk-btn-primary mk-btn-sm" data-action="send-brief" disabled={busy || !text.trim()}>
-                  <Icon name="arrow" size={18} /><span>{b.send}</span></button>
+                  {spin('send', 'arrow', 18)}<span>{b.send}</span></button>
               </form>
             )}
           </div>
@@ -181,7 +185,7 @@ function Brief() {
                       <p>{b.lockWarn}</p>
                       <div className="mk-admin-actions">
                         <button type="button" className="mk-btn mk-btn-primary mk-btn-sm" data-action="confirm-send" disabled={busy}
-                          onClick={async () => { setConfirming(false); await run(() => submitBrief(view.id, v!, reviewed)); }}>{b.confirmSend}</button>
+                          onClick={async () => { await run(() => submitBrief(view.id, v!, reviewed), 'submit'); setConfirming(false); }}>{doing === 'submit' && <Spinner size={16} />}{b.confirmSend}</button>
                         <button type="button" className="mk-btn mk-btn-ghost mk-btn-sm" onClick={() => setConfirming(false)}>{b.cancel}</button>
                       </div>
                     </div>
@@ -210,9 +214,9 @@ function Brief() {
                 <div className="mk-admin-actions">
                   {(['sketch', 'photo'] as const).map(kind => (
                     <label key={kind} className="mk-btn mk-btn-ghost mk-btn-sm mk-upload">
-                      <Icon name="plus" size={16} />{kind === 'sketch' ? b.addSketch : b.addPhoto}
+                      {spin(`up-${kind}`, 'plus')}{kind === 'sketch' ? b.addSketch : b.addPhoto}
                       <input type="file" hidden accept={kind === 'sketch' ? 'image/jpeg,image/png,image/webp,application/pdf' : 'image/jpeg,image/png,image/webp'}
-                        data-upload={kind} onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void run(() => uploadToBrief(view.id, kind, file, v)); }} />
+                        data-upload={kind} onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void run(() => uploadToBrief(view.id, kind, file, v), `up-${kind}`); }} />
                     </label>
                   ))}
                 </div>
@@ -224,9 +228,12 @@ function Brief() {
         <section className="mk-brief-main">
           {view.board && view.spec ? (
             <>
-              <div className="mk-card">
-                <h2 className="mk-card-title"><Icon name="layers" size={18} /> {b.preview}</h2>
-                <Preview3D preview={view.board.preview} status={view.preview} zoneAreas={zoneAreas} />
+              <div className="mk-card mk-house-card" data-section="house">
+                <h2 className="mk-card-title"><Icon name="building" size={18} /> {b.preview}</h2>
+                {view.board.house?.available && view.board.house_options ? (
+                  <HouseViewer house={view.board.house} options={view.board.house_options} status={view.preview}
+                    onChoose={editing && !pending ? d => run(() => chooseDesign(view.id, d, v), 'design') : undefined} />
+                ) : <p className="mk-iso-empty mk-muted">{b.house.empty}</p>}
               </div>
               <div className="mk-card">
                 <h2 className="mk-card-title"><Icon name="grid" size={18} /> {b.board}</h2>

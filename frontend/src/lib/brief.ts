@@ -3,6 +3,8 @@
 // the Brief Spec each time (allowed areas, gross areas, cost, fees, flags, preview blocks).
 import {ApiError} from './api';
 import {authToken, loginUrl, signOut} from './auth';
+import {trackedFetch} from './busy';
+import type {Design, House, HouseOption} from '../components/realestate/house/types';
 
 const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000';
 
@@ -47,6 +49,7 @@ export interface Board {
   floors: BoardFloor[]; total_m2: number; above_ground_m2: number; allowed_total_m2: number | null;
   gross_factor: number; uncovered_share: number; cost: Cost | null; flags: Flag[]; preview: Preview;
   preview_inside: boolean; zone_labels: Record<Zone, [string, string]>; data_date: string;
+  house?: House; house_options?: HouseOption[];
 }
 export interface BriefSpec {
   schema_version: string; spec_version: number;
@@ -54,7 +57,7 @@ export interface BriefSpec {
   land: {district: string | null; area_m2: number | null; frontage_m: number | null; depth_m: number | null; streets: {side: string; width_m: number}[]};
   family: {people: number | null; adults: number | null; children: number | null; elderly: number; majlis: 'separate' | 'one' | null; staff: string[]; elevator: boolean | null};
   floors: {key: FloorKey; spaces: Space[]; gross_m2: number | null; use: string}[];
-  budget: {max_sar: number | null}; style: {tags: string[]; finish: 'standard' | 'premium'; upload_ids: string[]};
+  budget: {max_sar: number | null}; style: {tags: string[]; finish: 'standard' | 'premium'; upload_ids: string[]; design?: Design};
   uploads: {id: string; kind: 'sketch' | 'photo'; name: string; content_type: string; size: number}[];
   notes: {id: string; text: string; target: string}[];
   assumptions: {id: string; text_ar: string; text_en: string}[];
@@ -88,7 +91,7 @@ export interface BriefView {
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const token = authToken();
-  const r = await fetch(base + path, {...init, headers: {
+  const r = await trackedFetch(base + path, {...init, headers: {
     ...(init?.body instanceof FormData ? {} : {'Content-Type': 'application/json'}),
     ...(token ? {Authorization: `Bearer ${token}`} : {}), ...init?.headers}});
   if (r.status === 401 && typeof window !== 'undefined') {
@@ -112,6 +115,8 @@ export const pickOption = (id: string, message_id: number, option_id: string, ex
   call<BriefView>(`/briefs/${id}/options`, post({message_id, option_id, expected_version}));
 export const decideImpact = (id: string, proposal: string, decision: 'confirm' | 'cancel', expected_version: number | null) =>
   call<BriefView>(`/briefs/${id}/impact/${proposal}/${decision}`, post({expected_version}));
+export const chooseDesign = (id: string, design: Design, expected_version: number | null) =>
+  call<BriefView>(`/briefs/${id}/design`, post({design, expected_version}));
 export const undoBrief = (id: string, expected_version: number | null) => call<BriefView>(`/briefs/${id}/undo`, post({expected_version}));
 export const restoreBrief = (id: string, version: number, expected_version: number | null) =>
   call<BriefView>(`/briefs/${id}/versions/${version}/restore`, post({expected_version}));

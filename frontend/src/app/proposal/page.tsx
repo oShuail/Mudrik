@@ -13,6 +13,7 @@ import type {Feature} from '../../lib/contracts';
 import {useCurrentProject} from '../../lib/projects';
 import {fitTone, getScope, num, type ScopeReport} from '../../lib/scope';
 import {useShellLang} from '../../lib/usePlatformLang';
+import {LoadingBlock} from '../../components/platform/Loading';
 
 function Proposal() {
   const {t, f, p, lang} = useShellLang();
@@ -209,7 +210,7 @@ function Proposal() {
                       <p className="mk-note"><Icon name="gauge" size={14} />
                         {r.estimateNote} ({L.estimateSource[scope.estimate.source] ?? scope.estimate.source})</p>
                     </>
-                  ) : <p className="mk-muted" role="status">{scopeError ? r.scopeError : p.common.loading}</p>}
+                  ) : scopeError ? <p className="mk-muted" role="status">{r.scopeError}</p> : <LoadingBlock label={p.common.loading} lines={3} />}
                 </section>
 
                 <section className="mk-card mk-submit mk-no-print">

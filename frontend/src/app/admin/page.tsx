@@ -14,6 +14,7 @@ import {
   type CompanyDetail, type CompanyRow, type CompanyStatus, type Overview, type PlatformUser,
 } from '../../lib/admin';
 import {useShellLang} from '../../lib/usePlatformLang';
+import {LoadingBlock} from '../../components/platform/Loading';
 
 type Tab = CompanyStatus | 'all';
 const TONE: Record<CompanyStatus, string> = {pending: 'review', approved: 'approved', rejected: 'closed'};
@@ -39,7 +40,7 @@ function Detail({id, onChanged}: {id: string; onChanged: () => void}) {
     finally { setBusy(false); }
   };
 
-  if (!c) return failure ? <p className="mk-card mk-error" role="alert">{failure}</p> : <p className="mk-muted" role="status">…</p>;
+  if (!c) return failure ? <p className="mk-card mk-error" role="alert">{failure}</p> : <LoadingBlock lines={5} />;
   const app = c.application;
   return (
     <div className="mk-admin-detail" data-company={c.id}>

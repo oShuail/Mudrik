@@ -475,6 +475,16 @@
           "title": "Finish",
           "type": "string"
         },
+        "design": {
+          "default": "modern",
+          "enum": [
+            "modern",
+            "najdi",
+            "classic"
+          ],
+          "title": "Design",
+          "type": "string"
+        },
         "upload_ids": {
           "items": {
             "type": "string"

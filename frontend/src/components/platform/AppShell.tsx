@@ -8,6 +8,7 @@ import Logo from './Logo';
 import {isMudrik, isStudio, loginUrl, signOut, useUser} from '../../lib/auth';
 import {ShellLangContext, usePlatformLang} from '../../lib/usePlatformLang';
 import type {PlatformText} from '../../lib/platformText';
+import {LoadingBlock, TopProgress} from './Loading';
 
 export type NavKey = keyof PlatformText['nav'];
 
@@ -118,6 +119,7 @@ export default function AppShell({active, requires, children}: {active: NavKey; 
       </aside>
       <div className="mk-scrim" onClick={() => setDrawer(false)} aria-hidden="true" />
       <div className="mk-body">
+        <TopProgress />
         <header className="mk-topbar">
           <button type="button" className="mk-icon-btn mk-only-mobile" onClick={() => setDrawer(true)}
             aria-label={t.menu} aria-expanded={drawer}><Icon name="menu" /></button>
@@ -127,7 +129,7 @@ export default function AppShell({active, requires, children}: {active: NavKey; 
           </button>
         </header>
         <div id="mk-main" className="mk-content"><ShellLangContext.Provider value={shellLang}>
-          {gate === 'wait' ? <p className="mk-muted mk-page" role="status">…</p>
+          {gate === 'wait' ? <div className="mk-page"><LoadingBlock /></div>
             : gate ? (
               <div className="mk-page mk-page-narrow">
                 <section className="mk-card mk-empty" data-gate={gate}>

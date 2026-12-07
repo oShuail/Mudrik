@@ -316,3 +316,52 @@ def test_office_reviews_pins_a_comment_to_a_block_and_approves_with_a_stamp():
     assert b['state'] == 'editing' and b['preview']['status'] == 'draft' and b['preview']['approved_version'] == b['version']
     b = say(sid, 'المجلس جنب المدخل', b['version'])
     assert b['preview']['status'] == 'draft'
+
+
+# ---- the illustrative house and its options ------------------------------------------------------------
+def _overlap(a, b):
+    return min(a['x1'], b['x1']) - max(a['x0'], b['x0']) > 1e-3 and min(a['y1'], b['y1']) - max(a['y0'], b['y0']) > 1e-3
+
+
+@pytest.mark.parametrize('g', GOLD, ids=[g['id'] for g in GOLD])
+def test_every_house_option_is_a_clean_plan_inside_the_envelope(g):
+    spec = intake.build(intake.extract(g['message']), load(), 'ar')
+    b = board.compute(spec)
+    assert [o['id'] for o in b['house_options']] == ['modern', 'najdi', 'classic']
+    env = b['allowed']['envelope']
+    for o in b['house_options']:
+        h = o['house']
+        assert h['available'] and h['top_m'] <= h['max_height_m']
+        stairs = {(f['stair']['x0'], f['stair']['y0']) for f in h['floors'] if f.get('stair')}
+        assert len(stairs) == 1, 'the stair is in the same place on every floor'
+        brief_rooms = {f['key']: sum(s['count'] for s in f['spaces']) for f in b['floors']}
+        for f in h['floors']:
+            fp, rooms = f['rect'], f['rooms']
+            if f['key'] != 'basement':
+                assert env['x0'] - 1e-6 <= fp['x0'] and fp['x1'] <= env['x1'] + 1e-6 and env['y0'] - 1e-6 <= fp['y0'] and fp['y1'] <= env['y1'] + 1e-6
+                assert len(rooms) == brief_rooms[f['key']], 'every room of the brief is drawn'
+                assert abs(f['area_m2'] - next(x['gross_m2'] for x in b['floors'] if x['key'] == f['key'])) < 0.5
+            for i, r in enumerate(rooms):
+                assert fp['x0'] - 1e-6 <= r['x0'] < r['x1'] <= fp['x1'] + 1e-6 and fp['y0'] - 1e-6 <= r['y0'] < r['y1'] <= fp['y1'] + 1e-6
+                assert min(r['x1'] - r['x0'], r['y1'] - r['y0']) >= 1.15, r['label_en']
+                assert r['doors'], 'every room has a door'
+                assert not any(_overlap(r, x) for x in rooms[i + 1:] + ([f['stair']] if f.get('stair') else []))
+            assert f['walls'] and all(w['b'] > w['a'] for w in f['walls'])
+
+
+def test_the_client_picks_and_switches_the_house_option():
+    sid = new_brief()
+    b = say(sid, GOLD[0]['message'])
+    assert b['board']['house']['design'] == 'modern'
+    v = b['version']
+    b = client.post(f'/briefs/{sid}/design', json={'design': 'najdi', 'expected_version': v}).json()
+    assert b['board']['house']['design'] == 'najdi' and b['version'] == v + 1 and b['board']['total_m2'] == 522.3
+    b = say(sid, 'خله كلاسيك', b['version'])                    # also in words, applied at once
+    assert b['board']['house']['design'] == 'classic' and b['state'] == 'editing'
+    b = say(sid, 'زيد غرفة نوم', b['version'])                    # options are redrawn after any change
+    b = client.post(f"/briefs/{sid}/impact/{b['pending']['id']}/confirm", json={'expected_version': b['version']}).json()
+    first = next(f for f in b['board']['house']['floors'] if f['key'] == 'first')
+    assert sum(1 for r in first['rooms'] if r['room'] == 'bedroom') == 5 and b['board']['house']['design'] == 'classic'
+    sent = client.post(f'/briefs/{sid}/submit', json={'expected_version': b['version'], 'reviewed': True}).json()['brief']
+    r = client.post(f'/briefs/{sid}/design', json={'design': 'najdi', 'expected_version': sent['version']})
+    assert r.status_code == 409 and client.get(f'/briefs/{sid}').json()['board']['house']['design'] == 'classic'   # locked at the office

@@ -37,6 +37,11 @@ class VersionIn(_In):
     expected_version: int | None = None
 
 
+class DesignIn(_In):
+    design: Literal['modern', 'najdi', 'classic']
+    expected_version: int | None = None
+
+
 class ExpIn(_In):
     expected_version: int
 
@@ -104,6 +109,11 @@ def make_router(*, repo, companies, submissions, engine, client_dep, studio_dep,
     @r.post('/briefs/{sid}/impact/{proposal_id}/{decision}')
     def impact(sid: str, proposal_id: str, decision: Literal['confirm', 'cancel'], body: VersionIn, _=Depends(owned_brief)):
         return svc.decide_impact(sid, proposal_id, decision == 'confirm', body.expected_version)
+
+    @r.post('/briefs/{sid}/design')
+    def design(sid: str, body: DesignIn, _=Depends(owned_brief)):
+        """Pick one of the house options; the client can switch any time while editing."""
+        return svc.choose_design(sid, body.design, body.expected_version)
 
     @r.post('/briefs/{sid}/undo')
     def undo(sid: str, body: VersionIn, _=Depends(owned_brief)):
