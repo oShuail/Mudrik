@@ -30,7 +30,6 @@ export default function NeedsBoard({board, spec, pinnable, pinned, onPin, source
   const pct = board.allowed_total_m2 ? Math.min(100, (board.total_m2 / board.allowed_total_m2) * 100) : null;
   const over = board.allowed_total_m2 !== null && board.total_m2 > board.allowed_total_m2;
   const front = board.allowed.setbacks?.front;
-  const firstWithRooms = board.floors.find(f => f.spaces.length)?.key;
 
   return (
     <div className="mk-board" data-section="needs-board">
@@ -60,7 +59,7 @@ export default function NeedsBoard({board, spec, pinnable, pinned, onPin, source
         </Group>
       )}
 
-      <div className="mk-board-pair">
+      <div className="mk-board-info">
         <Group title={b.groups.land} id="land">
           <dl className="mk-board-rows">
             <Row k={b.area2}>{land.area_m2 ? <><bdi>{n(land.area_m2)}</bdi> {b.m2}</> : '—'}</Row>
@@ -72,14 +71,27 @@ export default function NeedsBoard({board, spec, pinnable, pinned, onPin, source
             <Row k={b.parking}>{board.allowed.parking_spaces ?? '—'}</Row>
           </dl>
         </Group>
-        <Group title={b.groups.family} id="family">
-          <dl className="mk-board-rows">
-            <Row k={b.famK.people}>{fam.people ? b.people(fam.people) : '—'}</Row>
-            {fam.elderly > 0 && <Row k={b.famK.elderly}>{b.elderly(fam.elderly)}</Row>}
-            {fam.majlis && <Row k={b.famK.majlis}>{b.majlis[fam.majlis]}</Row>}
-            {fam.staff.length > 0 && <Row k={b.famK.staff}>{fam.staff.map(x => b.staff[x]).join('، ')}</Row>}
-          </dl>
-        </Group>
+        <div className="mk-board-stack">
+          <Group title={b.groups.family} id="family">
+            <dl className="mk-board-rows">
+              <Row k={b.famK.people}>{fam.people ? b.people(fam.people) : '—'}</Row>
+              {fam.elderly > 0 && <Row k={b.famK.elderly}>{b.elderly(fam.elderly)}</Row>}
+              {fam.majlis && <Row k={b.famK.majlis}>{b.majlis[fam.majlis]}</Row>}
+              {fam.staff.length > 0 && <Row k={b.famK.staff}>{fam.staff.map(x => b.staff[x]).join('، ')}</Row>}
+            </dl>
+          </Group>
+          {c && (
+            <Group title={b.groups.cost} id="cost">
+              <dl className="mk-board-rows mk-board-money">
+                <Row k={b.cost} small={b.buildRate(n(c.build.rate_low), n(c.build.rate_high))}><bdi>{n(c.build.low)}</bdi> {b.to} <bdi>{n(c.build.high)}</bdi> {b.sar}</Row>
+                <Row k={b.permit}><bdi>{n(c.permit_fee.value)}</bdi> {b.sar}</Row>
+                <Row k={b.occupancy}><bdi>{n(c.occupancy_certificate.value)}</bdi> {b.sar}</Row>
+                <Row k={b.designFee}>{c.design_fee ? <><bdi>{n(c.design_fee.low)}</bdi>{c.design_fee.high !== c.design_fee.low && <> {b.to} <bdi>{n(c.design_fee.high)}</bdi></>} {b.sar}</> : b.designFeeUnset}</Row>
+              </dl>
+              <p className="mk-note mk-board-excl">{lang === 'ar' ? c.excludes_ar : c.excludes_en}</p>
+            </Group>
+          )}
+        </div>
       </div>
 
       <Group title={b.groups.floors} id="floors">
@@ -87,8 +99,7 @@ export default function NeedsBoard({board, spec, pinnable, pinned, onPin, source
           {board.floors.map(f => {
             const p = f.allowed_m2 ? Math.min(100, (f.gross_m2 / f.allowed_m2) * 100) : 100;
             return (
-              <details key={f.key} className="mk-board-floor" data-floor={f.key} data-pinned={pinned === f.key || undefined}
-                open={sourcesOpen || f.key === firstWithRooms || pinned === f.key || undefined}>
+              <details key={f.key} className="mk-board-floor" data-floor={f.key} data-pinned={pinned === f.key || undefined} open>
                 <summary>
                   <span className="mk-board-floor-name">{label(f.label_ar, f.label_en)}
                     {f.spaces.length > 0 && <small>{b.rooms(f.spaces.reduce((s, x) => s + x.count, 0))}</small>}</span>
@@ -122,24 +133,13 @@ export default function NeedsBoard({board, spec, pinnable, pinned, onPin, source
         </div>
       </Group>
 
-      {c && (
-        <Group title={b.groups.cost} id="cost">
-          <dl className="mk-board-rows mk-board-money">
-            <Row k={b.cost} small={b.buildRate(n(c.build.rate_low), n(c.build.rate_high))}><bdi>{n(c.build.low)}</bdi> {b.to} <bdi>{n(c.build.high)}</bdi> {b.sar}</Row>
-            <Row k={b.permit}><bdi>{n(c.permit_fee.value)}</bdi> {b.sar}</Row>
-            <Row k={b.occupancy}><bdi>{n(c.occupancy_certificate.value)}</bdi> {b.sar}</Row>
-            <Row k={b.designFee}>{c.design_fee ? <><bdi>{n(c.design_fee.low)}</bdi>{c.design_fee.high !== c.design_fee.low && <> {b.to} <bdi>{n(c.design_fee.high)}</bdi></>} {b.sar}</> : b.designFeeUnset}</Row>
-          </dl>
-          <p className="mk-note mk-board-excl">{lang === 'ar' ? c.excludes_ar : c.excludes_en}</p>
-        </Group>
-      )}
 
       {(spec.notes.length > 0 || spec.open_questions.length > 0 || spec.assumptions.length > 0) && (
         <Group title={b.groups.office} id="office">
           <div className="mk-board-notes">
-            {spec.notes.length > 0 && <><h4>{b.notes}</h4><ul>{spec.notes.map(x => <li key={x.id} dir="auto">{x.text}</li>)}</ul></>}
-            {spec.open_questions.length > 0 && <><h4>{b.open}</h4><ul>{spec.open_questions.map(q => <li key={q.slot}>{lang === 'ar' ? q.text_ar : q.text_en}</li>)}</ul></>}
-            {spec.assumptions.length > 0 && <><h4>{b.assumptions}</h4><ul>{spec.assumptions.map(x => <li key={x.id}>{lang === 'ar' ? x.text_ar : x.text_en}</li>)}</ul></>}
+            {spec.notes.length > 0 && <div><h4>{b.notes}</h4><ul>{spec.notes.map(x => <li key={x.id} dir="auto">{x.text}</li>)}</ul></div>}
+            {spec.open_questions.length > 0 && <div><h4>{b.open}</h4><ul>{spec.open_questions.map(q => <li key={q.slot}>{lang === 'ar' ? q.text_ar : q.text_en}</li>)}</ul></div>}
+            {spec.assumptions.length > 0 && <div><h4>{b.assumptions}</h4><ul>{spec.assumptions.map(x => <li key={x.id}>{lang === 'ar' ? x.text_ar : x.text_en}</li>)}</ul></div>}
           </div>
         </Group>
       )}

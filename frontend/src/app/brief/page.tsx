@@ -235,15 +235,18 @@ function Brief() {
                     onChoose={editing && !pending ? d => run(() => chooseDesign(view.id, d, v), 'design') : undefined} />
                 ) : <p className="mk-iso-empty mk-muted">{b.house.empty}</p>}
               </div>
-              <div className="mk-card">
-                <h2 className="mk-card-title"><Icon name="grid" size={18} /> {b.board}</h2>
-                <NeedsBoard board={view.board} spec={view.spec} />
-              </div>
             </>
           ) : (
             <div className="mk-card mk-device-empty"><Icon name="building" size={40} /><p className="mk-muted">{b.welcome}</p></div>
           )}
         </section>
+
+        {view.board && view.spec && (
+          <section className="mk-brief-board mk-card">
+            <h2 className="mk-card-title"><Icon name="grid" size={18} /> {b.board}</h2>
+            <NeedsBoard board={view.board} spec={view.spec} />
+          </section>
+        )}
       </div>
     </div>
   );

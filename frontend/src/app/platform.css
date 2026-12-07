@@ -578,7 +578,22 @@ a.mk-nav-item:hover{background:rgba(120,153,232,.08);color:var(--mk-text)}
 .mk-share-row input{flex:1;min-width:0;padding:10px 14px;border-radius:12px;border:1px solid var(--mk-line-strong);background:rgba(10,18,40,.65);color:var(--mk-text);font:inherit}
 
 /* ---- real estate: villa needs brief, design preview, office review (RE-R2, RE-R5, RE-O3) ---------- */
-.mk-brief-grid{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:20px;align-items:start}
+.mk-brief-grid{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);grid-template-areas:"side main" "board board";gap:20px;align-items:start}
+.mk-brief-side{grid-area:side}.mk-brief-main{grid-area:main}.mk-brief-board{grid-area:board;min-inline-size:0}
+/* the chat column and the house column end at the same line: the last card of the shorter one grows */
+.mk-brief-side,.mk-brief-main{align-self:stretch}
+.mk-brief-side>:last-child,.mk-brief-main>:last-child{flex:1 0 auto}
+.mk-house-card{display:flex;flex-direction:column}
+.mk-house-card>.mk-house{flex:1}
+.mk-house-card .mk-house{display:flex}
+.mk-house-card .mk-house-stage{flex:1;grid-template-rows:auto 1fr}
+.mk-house-card .mk-house-view,.mk-house-card .mk-house-view[data-mode=plan][data-floor]{align-self:stretch;aspect-ratio:auto;min-block-size:clamp(340px,calc((100cqi - 242px) * .6875),560px)}
+.mk-house-card .mk-house-view[data-mode=plan][data-floor]{min-block-size:clamp(340px,calc(100cqi - 242px),620px);max-block-size:620px}
+@container (max-width:700px){
+  .mk-house-card .mk-house-view,.mk-house-card .mk-house-view[data-mode=plan][data-floor]{min-block-size:clamp(300px,calc(100cqi * .6875),560px)}
+  .mk-house-card .mk-house-view[data-mode=plan][data-floor]{min-block-size:min(100cqi,620px)}
+}
+@container (max-width:520px){.mk-house-card .mk-house-view{min-block-size:calc(100cqi * 1.15)}}
 .mk-brief-side,.mk-brief-main{display:flex;flex-direction:column;gap:16px;min-inline-size:0}
 .mk-brief .mk-ws-log{max-block-size:440px}
 .mk-brief .mk-composer textarea{flex:1;min-inline-size:0;resize:vertical;padding:10px 14px;border-radius:12px;border:1px solid var(--mk-line-strong);background:rgba(10,18,40,.65);color:var(--mk-text);font:inherit}
@@ -639,7 +654,7 @@ a.mk-nav-item:hover{background:rgba(120,153,232,.08);color:var(--mk-text)}
 .mk-print .mk-budget-within{color:#1d7a4a !important}.mk-print .mk-budget-may_exceed{color:#8a6100 !important}.mk-print .mk-budget-over{color:#a32020 !important}
 .mk-print .mk-iso-state,.mk-print .mk-iso-stamp{color:#111}
 @media print{.mk-print{padding:0}.mk-print section{break-inside:avoid}.mk-house-print-plan,.mk-house-print-elev{break-inside:avoid}}
-@media (max-width:1100px){.mk-brief-grid{grid-template-columns:1fr}}
+@media (max-width:1100px){.mk-brief-grid{grid-template-columns:1fr;grid-template-areas:"side" "main" "board"}}
 
 
 /* Loading: spinner, typing dots, skeletons, the shell's request bar */
@@ -674,7 +689,7 @@ a.mk-nav-item:hover{background:rgba(120,153,232,.08);color:var(--mk-text)}
 }
 
 /* The needs board: three deciding numbers, then grouped sections */
-.mk-board{display:flex;flex-direction:column;gap:20px}
+.mk-board{display:flex;flex-direction:column;gap:20px;container-type:inline-size}
 .mk-board-glance{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0}
 .mk-board-glance>div{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:14px;border:1px solid var(--mk-line);background:rgba(10,18,40,.35)}
 .mk-board-glance dt{font-size:.78rem;color:var(--mk-text-2)}
@@ -687,13 +702,14 @@ a.mk-nav-item:hover{background:rgba(120,153,232,.08);color:var(--mk-text)}
 .mk-budget-chip[data-check=may_exceed]{border-color:rgba(201,162,77,.75);color:#E6C987}
 .mk-budget-chip[data-check=over]{border-color:rgba(192,122,122,.8);color:#EBB0B0}
 .mk-board-h{font-size:.95rem;font-weight:600;margin:0 0 8px}
-.mk-board-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.mk-board-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 32px;align-items:start}
+.mk-board-stack{display:flex;flex-direction:column;gap:20px;min-inline-size:0}
 .mk-board-rows{margin:0;display:flex;flex-direction:column}
 .mk-board-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;border-block-end:1px solid var(--mk-line);font-size:.86rem}
 .mk-board-row dt{color:var(--mk-text-2);flex:none}
 .mk-board-row dd{margin:0;text-align:end}
 .mk-board-row dd small{display:block;font-size:.74rem;color:var(--mk-text-2)}
-.mk-board-floors{display:flex;flex-direction:column;gap:8px}
+.mk-board-floors{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-items:stretch}
 .mk-board-floor{border:1px solid var(--mk-line);border-radius:12px;background:rgba(10,18,40,.3)}
 .mk-board-floor[data-pinned]{outline:2px solid #F2C94C;outline-offset:2px}
 .mk-board-floor>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name area" "bar bar";gap:8px 12px;padding:11px 14px}
@@ -708,9 +724,9 @@ a.mk-nav-item:hover{background:rgba(120,153,232,.08);color:var(--mk-text)}
 .mk-board-floor>summary .mk-bar{grid-area:bar;display:block;block-size:6px}
 .mk-board-floor-body{padding:0 14px 12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .mk-board-floor-body .mk-board-table{inline-size:100%}
-.mk-board-notes h4{font-size:.82rem;margin:10px 0 4px;color:var(--mk-text-2);font-weight:600}
-.mk-board-notes h4:first-child{margin-block-start:0}
-@media (max-width:700px){.mk-board-glance,.mk-board-pair{grid-template-columns:1fr}}
+.mk-board-notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px 28px}
+.mk-board-notes h4{font-size:.82rem;margin:0 0 6px;color:var(--mk-text-2);font-weight:600}
+@container (max-width:700px){.mk-board-glance,.mk-board-info{grid-template-columns:1fr}}
 
 /* The house: pick a look, then walk it (outside, then each floor) in 3D or as a plan */
 .mk-house{margin:0;display:flex;flex-direction:column;gap:14px;container-type:inline-size}
