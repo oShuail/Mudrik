@@ -110,6 +110,7 @@ class Upload(_Model):
 class Style(_Model):
     tags: list[str] = Field(default_factory=list, max_length=10)
     finish: Finish = 'standard'
+    design: Literal['modern', 'najdi', 'classic'] = 'modern'   # the house option the client chose (plan.OPTIONS)
     upload_ids: list[str] = Field(default_factory=list, max_length=11)
 
 

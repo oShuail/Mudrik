@@ -38,6 +38,7 @@ ROOMS = (  # (pattern, room key, floor); specific rooms first, a plain "room" me
 ROOM_ORDER = [r[1] for r in ROOMS]
 FLOOR_WORDS = ((r'(?:ال)?[أا]رضي|ground|downstairs', 'ground'), (r'(?:ال)?[أا]ول\b|(?:ال)?علوي|first|upstairs', 'first'),
                (r'(?:ال)?ملحق|(?:ال)?سطح|annex|roof', 'upper_annex'), (r'(?:ال)?قبو|basement', 'basement'))
+DESIGN_AR = {'modern': 'حديث', 'najdi': 'نجدي', 'classic': 'كلاسيك'}
 VAGUE = re.compile(r'مو حاس|مو حاسة|ما حسيت|مو عاجب|ما عجبني|مو مريح|ضيق|ناقص شي|احس فيه شي|أحسه|احسه|'
                    r'something (?:is |feels )?off|not right|doesn.t feel|feels small|too small|cramped|not homely|'
                    r'بيت عائلة|عائلي أكثر|أوسع|اوسع|bigger', re.I)
@@ -100,6 +101,12 @@ def parse(text: str, spec: BriefSpec, data: Data) -> dict:
     lang = language(text)
     floor_hint = _find_floor(t)
 
+    # the house option (facade and arrangement): applies at once, it changes no area or cost
+    for design, pat in (('najdi', r'نجدي|طابع نجدي|najdi'), ('classic', r'كلاسيك|كلاسيكي|classic'),
+                        ('modern', r'حديث|مودرن|عصري|modern|contemporary')):
+        if re.search(pat, t, re.I) and not re.search(r'مطبخ|kitchen', t, re.I):
+            return {'label': 'cosmetic', 'ops': [{'op': 'design', 'design': design}],
+                    'summary_ar': f"التصميم: {DESIGN_AR[design]}", 'summary_en': f'Design: {design}'}
     # budget changes apply directly (they don't change area or cost)
     if re.search(r'ميزاني|budget', t, re.I):
         money = _money(t)
@@ -271,6 +278,8 @@ def apply(spec: BriefSpec, ops: list[dict], data: Data) -> BriefSpec:
             s.budget.max_sar = op['max_sar']
         elif kind == 'finish':
             s.style.finish = op['finish']
+        elif kind == 'design':
+            s.style.design = op['design']
         elif kind == 'elevator':
             s.family.elevator = op['value']
         elif kind == 'note':

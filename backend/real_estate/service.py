@@ -207,6 +207,19 @@ class BriefService:
         self.repo.add_message(sid, 'assistant', ('تم: ' + parsed['summary_ar']) if lang == 'ar' else ('Done: ' + parsed['summary_en']),
                               kind='applied')
 
+    def choose_design(self, sid: str, design: str, expected_version: int | None) -> dict:
+        """The client picks one of the house options (plan.OPTIONS). No area or cost changes: a new version."""
+        with self.repo.message_turn(sid):
+            if self.repo.get(sid)['state'] != State.EDITING:
+                raise TransitionError('The brief is locked: the look can change while editing')
+            spec = self.spec(sid)
+            if spec is None:
+                raise TransitionError('Describe the plot first')
+            if spec.style.design != design:
+                new = edits.apply(spec, [{'op': 'design', 'design': design}], load())
+                self.repo.append_version(sid, new, f'Design: {design}', 'cosmetic', expected_version)
+        return self.view(sid)
+
     def pick_option(self, sid: str, message_id: int, option_id: str, expected_version: int | None) -> dict:
         with self.repo.message_turn(sid):
             s = self.repo.get(sid)

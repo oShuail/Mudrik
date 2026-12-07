@@ -6,7 +6,7 @@ Floor areas: room areas are net; a floor's gross area = net x the walls, stairs 
 cost use gross area. A basement's area is what the client gave."""
 from __future__ import annotations
 
-from backend.real_estate import costs, layout, zoning
+from backend.real_estate import costs, layout, plan, zoning
 from backend.real_estate.brief_schemas import FLOOR_ORDER, BriefSpec
 from backend.real_estate.data import Data, load
 
@@ -90,9 +90,15 @@ def compute(spec: BriefSpec | dict, design_fee: dict | None = None, data: Data |
                            'Part of the area is over the allowed and is not drawn in the preview'))
     if preview['available'] and preview['top_m'] > preview['max_height_m']:
         flags.append(_flag('height', 'warn', 'الارتفاع أعلى من المسموح', 'The height is over the allowed'))
-    return {
+    out = {
         'allowed': allowed, 'floors': floors, 'total_m2': total, 'above_ground_m2': above,
         'allowed_total_m2': allowed['total_m2'], 'gross_factor': F, 'uncovered_share': data.uncovered_share,
         'cost': cost, 'flags': flags, 'preview': preview, 'preview_inside': layout.inside(preview),
         'zone_labels': ZONE_LABELS, 'data_date': data.data_date,
     }
+    out['house'] = plan.build(spec, out)   # the illustrative house: outside view and a plan per floor
+    out['house_options'] = [{'id': o['id'], 'label_ar': o['label_ar'], 'label_en': o['label_en'],
+                             'note_ar': o['note_ar'], 'note_en': o['note_en'],
+                             'house': out['house'] if o['id'] == out['house'].get('design') else plan.build(spec, out, o['id'])}
+                            for o in plan.OPTIONS]
+    return out
