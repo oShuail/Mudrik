@@ -4,7 +4,8 @@ from scripts.check_gold import OVERHEAD, mean_rate
 
 
 def estimate_scope(spec, catalog, rate=None):
-    """``rate``: the company's mean hourly rate (6.2 onboarding); default is the demo studio's."""
+    """``rate``: the studio's mean hourly rate. Default: the catalog's own ``rate`` (a studio catalog
+    from backend/services/company.py carries it), else the sample rates in data/demo_company."""
     by_id = {r['id']: r for r in catalog}
     rows, unpriced = [], []
     for feature in spec['features']:
@@ -17,9 +18,10 @@ def estimate_scope(spec, catalog, rate=None):
             rows.append(row)
     low = sum(float(r['effort_hours_min']) for r in rows)
     high = sum(float(r['effort_hours_max']) for r in rows) * OVERHEAD
+    rate = rate if rate is not None else getattr(catalog, 'rate', None)
     rate = mean_rate() if rate is None else rate
     return dict(hours_min=round(low, 2), hours_max=round(high, 2), sar_min=round(low*rate, 2),
-                sar_max=round(high*rate, 2), unpriced=unpriced, source='demo company catalog and rates')
+                sar_max=round(high*rate, 2), unpriced=unpriced, source='studio catalog and rates')
 
 
 def budget_fit(estimate, budget):
@@ -66,7 +68,7 @@ def scope_options(spec, catalog):
     budget = spec['constraints']['budget_sar_max']
     if budget is None:
         return {'status': 'no_budget'}
-    rate = mean_rate()
+    rate = getattr(catalog, 'rate', None) or mean_rate()
     inputs = []
     for f in included:
         row = rows.get(f['catalog_id'])

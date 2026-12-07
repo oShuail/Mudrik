@@ -1,9 +1,9 @@
 // Platform design: landing page, language/direction toggle, sidebar links, collapsible sidebar, identity separation.
-import {BASE, scenario, sleep} from './cdp.mjs';
+import {BASE, fixtureProject, newClient, scenario, signInBrowser, sleep} from './cdp.mjs';
 
 await scenario('landing and platform shell', 9339, async (b, expect) => {
-  await b.goto(BASE + '/');
-  await b.evaluate(`localStorage.clear()`);
+  const account = await newClient();
+  await signInBrowser(b, account, (await fixtureProject(account.token)).id);  // a project, so the workspace shows a prototype
   await b.goto(BASE + '/');
   expect(await b.evaluate(`document.querySelector('.mk-hero h1')?.textContent.includes('تطبيق تفاعلي')`), 'landing hero in Arabic');
   expect(await b.evaluate(`document.documentElement.dir`) === 'rtl', 'Arabic page is RTL');

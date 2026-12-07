@@ -6,6 +6,7 @@ import {createContext, useCallback, useContext, useEffect, useState} from 'react
 import {PLATFORM_TEXT, type PlatformLang} from './platformText';
 import {PAGE_TEXT} from './pageText';
 import {FLOW_TEXT} from './flowText';
+import {ACCOUNT_TEXT} from './accountText';
 
 const KEY = 'mudrik.platform.lang';
 
@@ -32,7 +33,7 @@ export function usePlatformLang() {
     return next;
   }), []);
 
-  return {lang, dir: lang === 'ar' ? 'rtl' : 'ltr', t: PLATFORM_TEXT[lang], p: PAGE_TEXT[lang], f: FLOW_TEXT[lang], toggle, setLang} as const;
+  return {lang, dir: lang === 'ar' ? 'rtl' : 'ltr', t: PLATFORM_TEXT[lang], p: PAGE_TEXT[lang], f: FLOW_TEXT[lang], a: ACCOUNT_TEXT[lang], toggle, setLang} as const;
 }
 
 export type ShellLang = ReturnType<typeof usePlatformLang>;

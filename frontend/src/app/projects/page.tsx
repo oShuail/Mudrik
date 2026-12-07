@@ -1,15 +1,15 @@
 'use client';
-// My projects: the sessions created in this browser, each with its live state from the API.
+// My projects: the signed-in client's projects from the API (GET /me/sessions), each with its studio
+// and live state.
 import {useEffect, useMemo, useState} from 'react';
 import AppShell from '../../components/platform/AppShell';
 import Icon from '../../components/platform/Icon';
-import {EmptyState, PageHeader, StateBadge, appName} from '../../components/platform/PageParts';
-import {ApiError, getSession, type SessionView} from '../../lib/api';
-import {closeProject, currentProjectId, forgetProject, listProjects, openProject, stateGroup, type ProjectRef, type StateGroup} from '../../lib/projects';
+import {EmptyState, PageHeader, StateBadge} from '../../components/platform/PageParts';
+import {listMyProjects, type ProjectSummary} from '../../lib/api';
+import {closeProject, currentProjectId, openProject, stateGroup, type StateGroup} from '../../lib/projects';
 import {useShellLang} from '../../lib/usePlatformLang';
 
-type Row = ProjectRef & {view: SessionView | null; gone: boolean};
-const CATEGORY_ICON: Record<string, string> = {ordering: 'cup', booking: 'calendar', listings: 'building'};
+type Row = ProjectSummary;
 const FILTERS: ('all' | StateGroup)[] = ['all', 'intake', 'design', 'review', 'approved', 'changes', 'closed'];
 
 function Projects() {
@@ -19,24 +19,20 @@ function Projects() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | StateGroup>('all');
 
-  const load = async () => {
+  const [failure, setFailure] = useState('');
+  useEffect(() => {
     setCurrent(currentProjectId());
-    const refs = listProjects();
-    setRows(await Promise.all(refs.map(async ref => {
-      try { return {...ref, view: await getSession(ref.id), gone: false}; }
-      catch (e) { return {...ref, view: null, gone: e instanceof ApiError && e.status === 404}; }
-    })));
-  };
-  useEffect(() => { void load(); }, []);
+    listMyProjects().then(setRows).catch(e => { setRows([]); setFailure(e instanceof Error ? e.message : String(e)); });
+  }, []);
 
   const shown = useMemo(() => (rows ?? []).filter(r => {
-    const name = appName(r.view?.spec).toLowerCase();
+    const name = `${r.app_name} ${r.studio?.name ?? ''}`.toLowerCase();
     if (query.trim() && !name.includes(query.trim().toLowerCase())) return false;
-    return filter === 'all' || (r.view && stateGroup(r.view.state) === filter);
+    return filter === 'all' || stateGroup(r.state) === filter;
   }), [rows, query, filter]);
   const counts = useMemo(() => {
     const c: Record<string, number> = {all: rows?.length ?? 0};
-    for (const r of rows ?? []) if (r.view) c[stateGroup(r.view.state)] = (c[stateGroup(r.view.state)] ?? 0) + 1;
+    for (const r of rows ?? []) c[stateGroup(r.state)] = (c[stateGroup(r.state)] ?? 0) + 1;
     return c;
   }, [rows]);
 
@@ -69,43 +65,33 @@ function Projects() {
           </EmptyState>
         ) : shown.length === 0 ? <p className="mk-muted">{p.projects.noMatch}</p> : (
           <ul className="mk-project-grid">
-            {shown.map(r => {
-              const spec = r.view?.spec;
-              const name = appName(spec) || p.projects.unnamed;
-              return (
-                <li key={r.id} className="mk-card mk-project" data-current={r.id === current}>
-                  <div className="mk-project-art"><Icon name={CATEGORY_ICON[spec?.meta.category ?? ''] ?? 'folder'} size={40} /></div>
-                  <div className="mk-project-body">
-                    <h2>{r.view ? name : p.projects.unavailable}</h2>
-                    <p className="mk-muted">
-                      {r.view ? <>{r.view.mode === 'fixture' ? `${p.common.demo} · ` : ''}{r.view.version ? `v${r.view.version}` : '—'} · </> : null}
-                      {p.projects.created} <bdi>{date(r.created_at)}</bdi>
-                    </p>
-                    {!r.view && <p className="mk-muted">{r.gone ? p.common.missingBody : p.common.errorTitle}</p>}
-                  </div>
-                  <div className="mk-project-foot">
-                    {r.view ? <StateBadge state={r.view.state} /> : <span className="mk-badge mk-badge-closed">{p.projects.unavailable}</span>}
-                    {r.id === current && <span className="mk-badge mk-badge-current">{p.projects.current}</span>}
-                    <span className="mk-project-actions">
-                    {r.view && (
-                      <a className="mk-btn mk-btn-ghost mk-btn-xs" href={r.view.spec ? '/app-preview' : '/workspace'} onClick={() => openProject(r.id)}>
-                        {p.projects.open}
-                      </a>
-                    )}
-                    <button type="button" className="mk-icon-btn mk-icon-btn-sm" title={p.projects.remove} aria-label={p.projects.remove}
-                      onClick={() => { forgetProject(r.id); void load(); }}><Icon name="close" size={16} /></button>
-                    </span>
-                  </div>
-                </li>
-              );
-            })}
+            {shown.map(r => (
+              <li key={r.id} className="mk-card mk-project" data-current={r.id === current}>
+                <div className="mk-project-art"><Icon name="folder" size={40} /></div>
+                <div className="mk-project-body">
+                  <h2><bdi>{r.app_name || p.projects.unnamed}</bdi></h2>
+                  <p className="mk-muted">
+                    {r.studio && <><bdi>{r.studio.name}</bdi> · </>}{r.version ? `v${r.version}` : '—'} · {p.projects.created} <bdi>{date(r.created_at)}</bdi>
+                  </p>
+                </div>
+                <div className="mk-project-foot">
+                  <StateBadge state={r.state} />
+                  {r.id === current && <span className="mk-badge mk-badge-current">{p.projects.current}</span>}
+                  <span className="mk-project-actions">
+                    <a className="mk-btn mk-btn-ghost mk-btn-xs" href={r.version ? '/app-preview' : '/workspace'} onClick={() => openProject(r.id)}>
+                      {p.projects.open}
+                    </a>
+                  </span>
+                </div>
+              </li>
+            ))}
           </ul>
         )}
-      <p className="mk-note"><Icon name="globe" size={16} />{p.projects.note}</p>
+      {failure && <p className="mk-card mk-error" role="alert">{failure}</p>}
     </div>
   );
 }
 
 export default function ProjectsPage() {
-  return <AppShell active="projects"><Projects /></AppShell>;
+  return <AppShell active="projects" requires="client"><Projects /></AppShell>;
 }

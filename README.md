@@ -25,14 +25,19 @@ Their real alternative today is a free Figma mockup plus WhatsApp. Mudrik beats 
 - `data/` small starter templates and dataset guides; store real data outside Git.
 - `models/` artifact instructions only; `docs/` member briefs and project deliverables.
 
-## Run it (one command)
+## Run it
 Needs Python 3.10+ (3.11 recommended) and Node 20+ (22 recommended), and internet the first time.
+Run it from two terminals (PowerShell shown; on macOS / Linux use `.venv/bin/python` and `source`):
 ```bash
 git clone https://github.com/oShuail/Mudrik.git && cd Mudrik
-start.bat                      # Windows (or double-click it)
-bash scripts/run_local.sh      # macOS / Linux
+# optional: a .env file with DATABASE_URL=<Supabase Session pooler URI> (else a local SQLite file is used)
+python -m venv .venv                                         # once
+.venv\Scripts\python -m pip install -r backend/requirements.txt  # once
+.venv\Scripts\python -m uvicorn backend.main:app --port 8000      # terminal 1: API on :8000
+cd frontend; npm ci; npm run dev                             # terminal 2: app on http://localhost:3000 (npm ci once)
+.venv\Scripts\python -m scripts.create_mudrik_admin --email you@mudrik.sa --name "Your name"   # first Mudrik admin, once
 ```
-It creates `.venv`, installs `backend/requirements.txt`, runs `npm ci` and `next build`, starts the API on http://localhost:8000 and the app on http://localhost:3000, and opens the browser. Add `-Dev` (Windows) or `--dev` for hot reload, `-SkipInstall` / `--skip-install` to reuse installed packages. Data lives in memory: restarting the API clears every project.
+Companies register at `/register-company` (one sector: app development; real estate is coming soon) and wait as *pending* until a Mudrik admin accepts them in the Mudrik dashboard `/admin`. Each company writes what it builds and does not build for the AI chat; clients sign up and start projects with accepted companies, or through a company's link `/start/<slug>`. The team's test company: `python -m scripts.seed_dev_studio`. Details: `docs/deployment.md`.
 
 ## Local quick start, step by step (fixture mode)
 Requires Python 3.11 and Node 22, or Docker Compose. From the repo root:

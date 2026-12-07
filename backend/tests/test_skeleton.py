@@ -124,7 +124,7 @@ def test_message_without_selection_is_explicitly_unrouted(monkeypatch):
 
 
 def test_intake_session_has_no_spec_until_generated():
-    body = client.post('/sessions/intake').json()
+    body = client.post('/sessions/intake', json={'studio': 'test-studio'}).json()
     assert body['state'] == 'intake' and body['spec'] is None
     assert client.get(f"/sessions/{body['id']}/spec").status_code == 409
 

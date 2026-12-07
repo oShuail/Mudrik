@@ -1,8 +1,9 @@
 """3.1. Session storage. Versions are append-only: undo and restore copy an old version into a
 new one; nothing is overwritten or deleted.
 
-``InMemoryRepository`` is the runtime store for local/demo use. A Postgres implementation of the
-same ``Repository`` protocol (schema in backend/db/001_initial.sql) is TODO for deployment (6.3).
+``SqlRepository`` is the runtime store: the same logic as ``InMemoryRepository`` with every change
+written to the database (backend/db/schema.py: Supabase Postgres in production, a local SQLite file
+otherwise). ``InMemoryRepository`` stays for unit tests of the logic alone.
 """
 from __future__ import annotations
 
@@ -42,7 +43,8 @@ def load_fixture_spec() -> AppSpec:
 
 
 class Repository(Protocol):
-    def create(self, spec: AppSpec | None = None, mode: str = 'fixture') -> dict: ...
+    def create(self, spec: AppSpec | None = None, mode: str = 'fixture', client_id: str | None = None,
+               company_id: str | None = None) -> dict: ...
     def get(self, sid: str) -> dict: ...
     def latest_spec(self, sid: str) -> AppSpec | None: ...
     def list_versions(self, sid: str) -> list[dict]: ...
@@ -69,11 +71,13 @@ class InMemoryRepository:
         self._message_locks = {}
 
     # ---- sessions -------------------------------------------------------
-    def create(self, spec: AppSpec | None = None, mode: str = 'fixture') -> dict:
-        """Create a session. With a spec it starts in editing at v1; without one it starts in intake."""
+    def create(self, spec: AppSpec | None = None, mode: str = 'fixture', client_id: str | None = None,
+               company_id: str | None = None) -> dict:
+        """Create a session. With a spec it starts in editing at v1; without one it starts in intake.
+        ``client_id`` owns it; ``company_id`` is the studio it is made for (its catalog prices it)."""
         sid = str(uuid4())
         session = {'id': sid, 'state': State.INTAKE, 'mode': mode, 'versions': [], 'messages': [],
-                   'created_at': _now()}
+                   'created_at': _now(), 'client_id': client_id, 'company_id': company_id}
         with self._lock:
             self._sessions[sid] = session
             self._message_locks[sid] = threading.Lock()
@@ -234,3 +238,127 @@ class InMemoryRepository:
 
 # Backwards-compatible name used by the starter scaffold.
 FixtureRepository = InMemoryRepository
+
+
+def _persisted(method):
+    """Run an InMemoryRepository mutation, then write what changed. On any error the cached copy is
+    dropped, so the next read reloads the last committed state from the database."""
+    def run(self, sid, *args, **kwargs):
+        with self._lock:
+            try:
+                result = method(self, sid, *args, **kwargs)
+                self._flush(sid)
+                return result
+            except BaseException:
+                self._sessions.pop(sid, None)
+                self._saved.pop(sid, None)
+                raise
+    run.__name__, run.__doc__ = method.__name__, method.__doc__
+    return run
+
+
+class SqlRepository(InMemoryRepository):
+    """Database-backed sessions. Reads come from a write-through cache that is filled from the
+    database on first use, so a restart loses nothing. One process owns writes (a single API
+    instance); the database is the source of truth."""
+
+    def __init__(self, engine) -> None:
+        super().__init__()
+        self.engine = engine
+        self._saved: dict[str, tuple[int, int]] = {}
+        self.catalog_for = None  # set by the API: sid -> the session's studio catalog
+
+    # ---- load and save ---------------------------------------------------
+    def _session(self, sid: str) -> dict:
+        if sid in self._sessions:
+            return self._sessions[sid]
+        from sqlalchemy import select
+        from backend.db import schema as db
+        with self.engine.connect() as conn:
+            row = conn.execute(select(db.sessions).where(db.sessions.c.id == sid)).mappings().first()
+            if row is None:
+                raise UnknownSession(sid)
+            vrows = conn.execute(select(db.spec_versions).where(db.spec_versions.c.session_id == sid)
+                                 .order_by(db.spec_versions.c.version)).mappings().all()
+            mrows = conn.execute(select(db.messages).where(db.messages.c.session_id == sid)
+                                 .order_by(db.messages.c.id)).mappings().all()
+        session = {'id': sid, 'state': State(row['state']), 'mode': row['mode'], 'created_at': row['created_at'],
+                   'client_id': row['client_id'], 'company_id': row['company_id'],
+                   'versions': [{'version': v['version'], 'spec': AppSpec.model_validate(v['spec']),
+                                 'parent_version': v['parent_version'], 'undo_to': v['undo_to'],
+                                 'change_summary': v['change_summary'], 'change_type': v['change_type'],
+                                 'created_by': v['created_by'], 'restored_from': v['restored_from'],
+                                 'created_at': v['created_at']} for v in vrows],
+                   'messages': [{'id': m['id'], 'role': m['role'], 'text': m['text'],
+                                 'selected_component_id': m['selected_component_id'], 'created_at': m['created_at'],
+                                 **(m['extra'] or {})} for m in mrows]}
+        if row['pending'] is not None:
+            session['pending'] = row['pending']
+            session['candidate'] = AppSpec.model_validate(row['candidate'])
+        self._sessions[sid] = session
+        self._message_locks.setdefault(sid, threading.Lock())
+        self._saved[sid] = (len(session['versions']), len(session['messages']))
+        return session
+
+    def _flush(self, sid: str, new: bool = False) -> None:
+        from sqlalchemy import insert, update
+        from backend.db import schema as db
+        s = self._sessions[sid]
+        saved_v, saved_m = self._saved.get(sid, (0, 0))
+        candidate = s.get('candidate')
+        values = dict(state=s['state'].value, mode=s['mode'], pending=deepcopy(s.get('pending')),
+                      candidate=candidate.model_dump(mode='json') if candidate is not None else None,
+                      updated_at=_now())
+        with self.engine.begin() as conn:
+            if new:
+                conn.execute(insert(db.sessions).values(id=sid, client_id=s.get('client_id'),
+                                                        company_id=s.get('company_id'), created_at=s['created_at'], **values))
+            else:
+                conn.execute(update(db.sessions).where(db.sessions.c.id == sid).values(**values))
+            for e in s['versions'][saved_v:]:
+                conn.execute(insert(db.spec_versions).values(
+                    session_id=sid, version=e['version'], spec=e['spec'].model_dump(mode='json'),
+                    parent_version=e['parent_version'], undo_to=e['undo_to'], restored_from=e['restored_from'],
+                    change_summary=e['change_summary'], change_type=e['change_type'], created_by=e['created_by'],
+                    created_at=e['created_at']))
+            core = ('id', 'role', 'text', 'selected_component_id', 'created_at')
+            for m in s['messages'][saved_m:]:
+                conn.execute(insert(db.messages).values(
+                    session_id=sid, **{k: m.get(k) for k in core},
+                    extra={k: v for k, v in m.items() if k not in core}))
+        self._saved[sid] = (len(s['versions']), len(s['messages']))
+
+    # ---- writes ------------------------------------------------------------
+    def create(self, spec: AppSpec | None = None, mode: str = 'fixture', client_id: str | None = None,
+               company_id: str | None = None) -> dict:
+        with self._lock:
+            sid = super().create(spec, mode, client_id, company_id)['id']
+            try:
+                self._flush(sid, new=True)
+            except BaseException:
+                self._sessions.pop(sid, None)
+                raise
+            return self.get(sid)
+
+    set_state = _persisted(InMemoryRepository.set_state)
+    transition = _persisted(InMemoryRepository.transition)
+    append_version = _persisted(InMemoryRepository.append_version)
+    stage = _persisted(InMemoryRepository.stage)
+    decide = _persisted(InMemoryRepository.decide)
+    restore = _persisted(InMemoryRepository.restore)
+    undo = _persisted(InMemoryRepository.undo)
+    add_message = _persisted(InMemoryRepository.add_message)
+
+    # ---- reads for the client's project list -------------------------------
+    def list_for_client(self, client_id: str, limit: int = 100) -> list[dict]:
+        from sqlalchemy import select
+        from backend.db import schema as db
+        with self.engine.connect() as conn:
+            ids = conn.execute(select(db.sessions.c.id).where(db.sessions.c.client_id == client_id)
+                               .order_by(db.sessions.c.updated_at.desc()).limit(limit)).scalars().all()
+        return [self.get(sid) for sid in ids]
+
+    def owner(self, sid: str) -> tuple[str | None, str | None]:
+        with self._lock:
+            s = self._session(sid)
+            return s.get('client_id'), s.get('company_id')

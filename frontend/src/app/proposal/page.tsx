@@ -4,7 +4,7 @@
 // submission (the lock is enforced by the API: any edit returns 409). Withdraw works until the studio
 // starts its review. The studio's decision and its pinned comments show here; export as JSON or print.
 import {useEffect, useState} from 'react';
-import {ApiError, getMySubmission, myExportUrl, reopenProposal, submitProposal, withdrawProposal, type MySubmission} from '../../lib/api';
+import {ApiError, downloadMyExport, getMySubmission, reopenProposal, submitProposal, withdrawProposal, type MySubmission} from '../../lib/api';
 import AppShell from '../../components/platform/AppShell';
 import Icon from '../../components/platform/Icon';
 import ProjectJourney from '../../components/platform/ProjectJourney';
@@ -79,7 +79,7 @@ function Proposal() {
       <PageHeader title={t.nav.proposal} subtitle={r.subtitle} actions={spec && (
         <>
           {canSend && <a className="mk-btn mk-btn-ghost mk-btn-sm" href="/editor"><Icon name="pen" size={18} />{r.edit}</a>}
-          {sub && <a className="mk-btn mk-btn-ghost mk-btn-sm mk-no-print" href={myExportUrl(session!.id)} download><Icon name="doc" size={18} />{r.exportJson}</a>}
+          {sub && <button type="button" className="mk-btn mk-btn-ghost mk-btn-sm mk-no-print" onClick={() => downloadMyExport(session!.id).catch(e => setFailure(String(e)))}><Icon name="doc" size={18} />{r.exportJson}</button>}
           <button type="button" className="mk-btn mk-btn-ghost mk-btn-sm mk-no-print" onClick={() => window.print()}><Icon name="doc" size={18} />{r.exportPdf}</button>
         </>
       )} />
@@ -129,7 +129,7 @@ function Proposal() {
                     <div className="mk-meta-row">
                       <StateBadge state={session.state} />
                       <span className="mk-badge">{p.common.version} <bdi>v{session.version}</bdi></span>
-                      {session.mode === 'fixture' && <span className="mk-badge">{p.common.demo}</span>}
+                      {session.studio && <span className="mk-badge"><Icon name="building" size={14} /><bdi>{session.studio.name}</bdi></span>}
                     </div>
                   </div>
                   <dl className="mk-facts">
@@ -261,5 +261,5 @@ function Proposal() {
 }
 
 export default function ProposalPage() {
-  return <AppShell active="proposal"><Proposal /></AppShell>;
+  return <AppShell active="proposal" requires="client"><Proposal /></AppShell>;
 }

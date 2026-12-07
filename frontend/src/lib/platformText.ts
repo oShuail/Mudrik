@@ -50,9 +50,10 @@ export const PLATFORM_TEXT = {
     nav: {
       home: 'الرئيسية', projects: 'مشاريعي', chat: 'المحادثة الذكية', preview: 'معاينة التطبيق',
       editor: 'محرر التصميم', versions: 'سجل الإصدارات', proposal: 'المقترح والاعتماد',
-      company: 'لوحة الشركة', settings: 'الإعدادات',
+      company: 'لوحة الشركة', admin: 'لوحة مُدرك', settings: 'الإعدادات',
     },
     companyGroup: 'الشركة',
+    mudrikGroup: 'مُدرك',
     account: 'تسجيل الدخول',
     accountNote: 'دخول الشركات',
     workspaceTitle: 'المحادثة الذكية',
@@ -102,9 +103,10 @@ export const PLATFORM_TEXT = {
     nav: {
       home: 'Home', projects: 'My projects', chat: 'AI chat', preview: 'App preview',
       editor: 'Visual editor', versions: 'Version history', proposal: 'Proposal & approval',
-      company: 'Company dashboard', settings: 'Settings',
+      company: 'Company dashboard', admin: 'Mudrik dashboard', settings: 'Settings',
     },
     companyGroup: 'Studio',
+    mudrikGroup: 'Mudrik',
     account: 'Sign in',
     accountNote: 'Studio sign-in',
     workspaceTitle: 'AI chat',

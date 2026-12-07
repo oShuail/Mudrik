@@ -39,7 +39,7 @@ def _without(spec: dict, cid: str) -> dict:
 
 
 def replay(edit: dict, call) -> dict:
-    status, session = call('POST', '/sessions', None)
+    status, session = call('POST', '/sessions', {'studio': call.studio})
     sid, before = session['id'], session['spec']
     cid = edit['selected_component_id']
     started = time.perf_counter()

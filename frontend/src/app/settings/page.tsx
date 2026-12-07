@@ -1,26 +1,24 @@
 'use client';
-// Settings on this device: language, sidebar default, server status (GET /health), and clearing the
-// project list kept in this browser. There are no accounts in this prototype, and the page says so.
+// Settings on this device: language, sidebar default, server status and storage (GET /health), and the
+// signed-in account.
 import {useEffect, useState} from 'react';
 import AppShell, {COLLAPSE_KEY_NAME} from '../../components/platform/AppShell';
 import Icon from '../../components/platform/Icon';
 import {PageHeader} from '../../components/platform/PageParts';
-import {forgetAllProjects, listProjects} from '../../lib/projects';
+import {loginUrl, signOut, useUser} from '../../lib/auth';
 import {useShellLang} from '../../lib/usePlatformLang';
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000'; // same default as lib/api.ts
 
 function Settings() {
-  const {p, t, lang, setLang} = useShellLang();
+  const {p, t, a, lang, setLang} = useShellLang();
+  const {user} = useUser();
   const [health, setHealth] = useState<{status: string; storage?: string} | null | 'down'>(null);
   const [sidebar, setSidebar] = useState<'0' | '1'>('0');
-  const [count, setCount] = useState(0);
-  const [cleared, setCleared] = useState(false);
 
   useEffect(() => {
     fetch(`${API}/health`).then(r => r.json()).then(setHealth).catch(() => setHealth('down'));
     setSidebar(window.localStorage.getItem(COLLAPSE_KEY_NAME) === '1' ? '1' : '0');
-    setCount(listProjects().length);
   }, []);
 
   const pickSidebar = (v: '0' | '1') => { window.localStorage.setItem(COLLAPSE_KEY_NAME, v); setSidebar(v); window.location.reload(); };
@@ -46,22 +44,20 @@ function Settings() {
         <div>
           <h2>{p.settings.server}</h2>
           <p className="mk-muted"><bdi>{API}</bdi></p>
-          {health && health !== 'down' && health.storage === 'memory' && <p className="mk-muted">{p.settings.storage}: {p.settings.memory}</p>}
+          {health && health !== 'down' && health.storage && <p className="mk-muted">{p.settings.storage}: {a.storage[health.storage] ?? health.storage}</p>}
         </div>
         {health === null ? <span className="mk-badge">{p.common.loading}</span>
           : health === 'down' ? <span className="mk-badge mk-badge-closed">{p.settings.serverDown}</span>
           : <span className="mk-badge mk-badge-approved"><Icon name="check" size={14} />{p.settings.serverOk}</span>}
       </section>
       <section className="mk-card mk-setting">
-        <div><h2>{p.settings.data}</h2><p className="mk-muted">{p.settings.dataBody}</p></div>
-        <button type="button" className="mk-btn mk-btn-ghost mk-btn-sm" disabled={!count || cleared}
-          onClick={() => { forgetAllProjects(); setCount(0); setCleared(true); }}>
-          {cleared ? p.settings.cleared : `${p.settings.clear} (${count})`}
-        </button>
-      </section>
-      <section className="mk-card mk-setting">
-        <div><h2>{p.settings.account}</h2><p className="mk-muted">{p.settings.accountBody}</p></div>
-        <span className="mk-avatar"><Icon name="user" size={18} /></span>
+        <div>
+          <h2>{p.settings.account}</h2>
+          {user ? <p className="mk-muted"><bdi dir="ltr">{user.email}</bdi> · {a.roles[user.role]}{user.studio ? <> · <bdi>{user.studio}</bdi></> : null}</p>
+            : <p className="mk-muted">{a.needSignInBody}</p>}
+        </div>
+        {user ? <button type="button" className="mk-btn mk-btn-ghost mk-btn-sm" onClick={() => { signOut(); window.location.assign('/login'); }}>{a.signOut}</button>
+          : <a className="mk-btn mk-btn-primary mk-btn-sm" href={loginUrl('/settings')}>{a.signIn}</a>}
       </section>
     </div>
   );

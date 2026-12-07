@@ -1,24 +1,38 @@
 // Platform pages on a real session (backend running, no LLM provider): projects, preview, editor,
 // versions, settings, proposal, company sign-in, login. Each page reads the API; nothing is invented.
-import {API, BASE, scenario, sleep} from './cdp.mjs';
+import {API, BASE, STUDIO, fixtureProject, newClient, scenario, signInBrowser, sleep} from './cdp.mjs';
 
 await scenario('platform pages', 9338, async (b, expect) => {
+  // signed out: client pages ask for sign-in and show no data
   await b.goto(BASE + '/');
   await b.evaluate(`localStorage.clear()`);
+  await b.goto(BASE + '/projects');
+  await b.waitFor(`document.querySelector('[data-gate=signin]')`);
+  expect(await b.evaluate(`!document.querySelector('.mk-project') && !!document.querySelector('[data-gate=signin] a[href^="/signup"]')`), 'signed out: My projects asks to sign in or sign up');
+
+  // sign up through the page
+  await b.goto(BASE + '/signup?next=/projects');
+  await b.waitFor(`document.querySelector('.mk-login-card input[name=name]')`);
+  const email = `page-${Date.now()}@client.test`;
+  await b.fill('.mk-login-card input[name=name]', 'Page Test');
+  await b.fill('.mk-login-card input[type=email]', email);
+  await b.fill('.mk-login-card input[type=password]', 'page-test-pass');
+  await b.click('.mk-login-card form button[type=submit]');
+  await b.waitFor(`location.pathname === '/projects' && !!document.querySelector('.mk-empty')`);
+  expect(await b.evaluate(`JSON.parse(localStorage.getItem('mudrik.auth')).user.email`) === email, 'sign-up signs in and returns to My projects');
+  const account = JSON.parse(await b.evaluate(`localStorage.getItem('mudrik.auth')`));
+
   // pages without a project say so
   await b.goto(BASE + '/app-preview');
   await b.waitFor(`document.querySelector('.mk-empty')`);
   expect(await b.evaluate(`!!document.querySelector('.mk-empty a[href="/workspace"]')`), 'no project open: preview points to AI chat');
 
-  // create a project in the workspace (the real fixture session)
+  // a project of this account (test-only fixture endpoint), opened in the workspace
+  const id = (await fixtureProject(account.token)).id;
+  await b.evaluate(`localStorage.setItem('mudrik.currentProject', ${JSON.stringify(id)})`);
   await b.goto(BASE + '/workspace');
-  await b.click('[data-action=fixture]');
-  await b.waitFor(`document.querySelector('.edit-toggle input')`, 4000).catch(async () => {
-    await b.click('[data-action=fixture]');
-    await b.waitFor(`document.querySelector('.edit-toggle input')`);
-  });
-  const id = await b.evaluate(`localStorage.getItem('mudrik.currentProject')`);
-  expect(!!id, 'workspace remembers the new project');
+  await b.waitFor(`document.querySelector('.edit-toggle input')`);
+  expect(await b.evaluate(`document.querySelector('.mk-ws-meta small')?.textContent.length > 0`), 'workspace shows the project and its studio');
 
   // projects
   await b.goto(BASE + '/projects');
@@ -52,7 +66,8 @@ await scenario('platform pages', 9338, async (b, expect) => {
   expect(await b.evaluate(`document.querySelector('.mk-timeline li .mk-type-cosmetic') !== null`), 'v2 is labelled cosmetic');
   await b.evaluate(`[...document.querySelectorAll('.mk-timeline li')].find(li => li.textContent.includes('v1')).querySelector('.mk-btn').click()`);
   await b.waitFor(`document.querySelectorAll('.mk-timeline li').length === 3`);
-  const r = await fetch(`${API}/sessions/${id}/versions`).then(r => r.json());
+  const r = await fetch(`${API}/sessions/${id}/versions`, {headers: {Authorization: `Bearer ${account.token}`}}).then(r => r.json());
+  expect((await fetch(`${API}/sessions/${id}/versions`)).status === 401, 'the API refuses the project without a token');
   expect(r.latest === 3 && r.versions[2].restored_from === 1, 'restore v1 is saved by the API as v3');
 
   // settings
@@ -69,22 +84,22 @@ await scenario('platform pages', 9338, async (b, expect) => {
   expect(await b.evaluate(`!document.querySelector('.mk-submit input').disabled && document.querySelector('.mk-submit .mk-btn-primary').disabled`), 'review checkbox enabled, send disabled until it is ticked');
   expect(await b.evaluate(`document.querySelector('.mk-track li[data-status=now] strong')?.textContent`) === 'التعديلات', 'progress tracker: editing = edits stage');
 
-  // company: studio data needs sign-in, so the dashboard shows the sign-in form and no inbox
-  await b.evaluate(`localStorage.removeItem('mudrik.studio')`);
+  // company: a client account sees the studio-only message, never the inbox
   await b.goto(BASE + '/company');
-  await b.waitFor(`document.querySelector('.mk-login-card input[type=password]')`);
-  expect(await b.evaluate(`!document.querySelector('.mk-inbox')`), 'no inbox before the studio signs in');
+  await b.waitFor(`document.querySelector('[data-gate=studio]')`);
+  expect(await b.evaluate(`!document.querySelector('.mk-inbox')`), 'client account: no studio inbox');
 
-  // login: clients need no account (nothing is sent); a wrong studio password is refused by the API
+  // sign in: a wrong password is refused by the API
+  await b.evaluate(`localStorage.clear()`);
   await b.goto(BASE + '/login');
   await b.waitFor(`document.querySelector('.mk-login-card form')`);
-  await b.click('.mk-login-card form button[type=submit]'); await sleep(200);
-  expect(await b.evaluate(`document.querySelector('.mk-login-warn')?.textContent.includes('لا يحتاجون') && location.pathname === '/login'`), 'client sign-in says no account is needed and stays on the page');
-  expect(await b.evaluate(`document.querySelector('[data-action=guest]').getAttribute('href')`) === '/projects', 'demo visitor opens My projects');
-  await b.click('.mk-login-role button:nth-child(2)'); await sleep(200);
-  await b.fill('.mk-login-card input[type=email]', 'studio@demo.sa');
+  await b.fill('.mk-login-card input[type=email]', email);
   await b.fill('.mk-login-card input[type=password]', 'wrong-password');
   await b.click('.mk-login-card form button[type=submit]');
   await b.waitFor(`document.querySelector('.mk-login-warn')?.textContent.length > 0`);
-  expect(await b.evaluate(`location.pathname === '/login' && !localStorage.getItem('mudrik.studio')`), 'a wrong studio password is refused');
+  expect(await b.evaluate(`location.pathname === '/login' && !localStorage.getItem('mudrik.auth')`), 'a wrong password is refused');
+  await b.fill('.mk-login-card input[type=password]', 'page-test-pass');
+  await b.click('.mk-login-card form button[type=submit]');
+  await b.waitFor(`location.pathname === '/projects' && !!document.querySelector('.mk-project')`);
+  expect(await b.evaluate(`document.querySelector('.mk-project h2').textContent`) === 'Bunn', 'signing in again shows the same project from the account');
 });

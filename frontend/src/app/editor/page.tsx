@@ -120,5 +120,5 @@ function Editor() {
 }
 
 export default function EditorPage() {
-  return <AppShell active="editor"><Editor /></AppShell>;
+  return <AppShell active="editor" requires="client"><Editor /></AppShell>;
 }

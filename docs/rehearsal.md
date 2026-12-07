@@ -43,7 +43,7 @@ Rule: if over time, cut slides, never the demo.
 
 ## Final check (day of the talk)
 - [ ] Laptop charged, charger in the bag
-- [ ] `start.bat -SkipInstall` done, full demo loop run once that morning
+- [ ] API and app started in two terminals, full demo loop run once that morning
 - [ ] Studio window signed in, client window on the AI chat page
 - [ ] Backup video on the desktop, opened in a player
 - [ ] Slides on the laptop **and** a USB stick

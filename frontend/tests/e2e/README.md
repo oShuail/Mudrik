@@ -1,6 +1,17 @@
 # Browser tests (3.2–3.5, 6.1–6.2)
 
-Plain Node scripts that drive a headless Chrome, Edge or Chromium over the DevTools protocol. No test
+Plain Node scripts that drive a headless Chrome, Edge or Chromium over the DevTools protocol.
+
+**Setup (accounts are real):** run the API on its own test database with the fixture endpoint on, and one studio:
+```bash
+# PowerShell: $env:DATABASE_URL='sqlite:///data/local/e2e.db'; $env:MUDRIK_ENABLE_FIXTURE='1'; $env:MUDRIK_NEW_PASSWORD='e2e-studio-pass'
+export DATABASE_URL=sqlite:///data/local/e2e.db MUDRIK_ENABLE_FIXTURE=1 MUDRIK_NEW_PASSWORD=e2e-studio-pass
+python -m scripts.create_studio --name "E2E Studio" --slug e2e-studio --email admin@e2e-studio.test   # once
+MUDRIK_NEW_PASSWORD=e2e-mudrik-pass python -m scripts.create_mudrik_admin --email admin@mudrik.test       # once, for platform
+python -m uvicorn backend.main:app --port 8000
+```
+Never point these tests at the real database: they sign up throwaway clients. Each test signs up its own client
+through the API and stores the token in the browser the way the sign-in page does (`cdp.mjs`). No test
 package to install. They are not picked up by `npm run test:unit` (file names end in `.e2e.mjs`).
 
 | File | Checks | Needs |
@@ -12,6 +23,7 @@ package to install. They are not picked up by `npm run test:unit` (file names en
 | `edit.e2e.mjs` | 3.4: select-to-edit, cosmetic and text edits re-render in under 3 s and are recorded as `cosmetic` / `content`, NL edit without a provider is explicit, Undo, restore | frontend + backend, no LLM provider |
 | `chat.e2e.mjs` | 3.3 UI path without a provider: explicit `not_configured`, no invented prototype | frontend + backend, no LLM provider |
 | `pages.e2e.mjs` | Platform pages on a real session: projects (live state), preview (screens, tablet frame), editor (pick from the element list, colour edit re-renders), versions (restore v1 saved as v3), settings (server status) | frontend + backend, no LLM provider |
+| `platform.e2e.mjs` | Company registers itself (one sector, real estate not selectable), sees "waiting for review", writes its AI context; clients cannot see it; a Mudrik admin accepts it on `/admin`; clients then find it with its summary; role gates | frontend + backend, a Mudrik admin account |
 | `proposal.e2e.mjs` | 6.1 + 6.2: review checkbox, lock warning, submit, API refuses edits (409), withdraw before review, studio sign-in, inbox, opening starts the review (withdraw then refused), request changes with a pinned comment, client sees it and reopens editing | frontend + backend, local demo studio account |
 
 ## Run

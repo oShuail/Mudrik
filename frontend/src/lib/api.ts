@@ -1,5 +1,7 @@
 // 3.4: all backend calls live here. Endpoints: backend/main.py (see docs/INTEGRATION.md).
-import type {AppSpec, MessageResult, Session} from './contracts';
+// Every call carries the signed-in user's token (lib/auth.ts); a 401 signs out and opens the sign-in page.
+import type {AppSpec, MessageResult} from './contracts';
+import {authToken, loginUrl, signOut} from './auth';
 
 const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000';
 
@@ -10,7 +12,14 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const r = await fetch(base + path, {...options, headers: {...(options?.body instanceof FormData ? {} : {'Content-Type': 'application/json'}), ...options?.headers}});
+  const token = authToken();
+  const r = await fetch(base + path, {...options, headers: {
+    ...(options?.body instanceof FormData ? {} : {'Content-Type': 'application/json'}),
+    ...(token ? {Authorization: `Bearer ${token}`} : {}), ...options?.headers}});
+  if (r.status === 401 && typeof window !== 'undefined') {
+    signOut();
+    window.location.assign(loginUrl(window.location.pathname));
+  }
   if (!r.ok) {
     let detail = r.statusText;
     try {
@@ -34,7 +43,9 @@ export interface ThemeDetails {
   detections?: {image: number; components: {label: string}[] | null; palette: string[]}[];
 }
 export type Pending = {id: string} & ({kind: 'impact'; details: ImpactDetails} | {kind: 'references' | 'style'; details: ThemeDetails});
-export interface SessionView { pending?: Pending | null; id: string; state: string; spec: AppSpec | null; version: number | null; mode: 'fixture' | 'live' }
+export interface Studio { slug: string; name: string; sector?: string; summary?: string }
+export interface SessionView { pending?: Pending | null; id: string; state: string; spec: AppSpec | null; version: number | null; mode: 'fixture' | 'live'; studio?: Studio | null }
+export interface ProjectSummary { id: string; state: string; mode: string; created_at: string; version: number | null; app_name: string; studio: Studio | null }
 export interface MessageView extends SessionView { reply: string; route: string; choices: string[] }
 export interface VersionInfo {
   version: number; parent_version: number | null; change_summary: string; change_type: string;
@@ -45,8 +56,10 @@ export type PatchOp = {op: 'add' | 'replace' | 'remove' | 'test'; path: string; 
 
 const post = (body: unknown): RequestInit => ({method: 'POST', body: JSON.stringify(body)});
 
-export const createSession = () => request<Session>('/sessions', {method: 'POST'});
-export const createIntakeSession = () => request<SessionView>('/sessions/intake', {method: 'POST'});
+export const createIntakeSession = (studio: string) => request<SessionView>('/sessions/intake', post({studio}));
+export const listMyProjects = () => request<ProjectSummary[]>('/me/sessions');
+export const listStudios = () => request<Studio[]>('/studios');
+export const getStudio = (slug: string) => request<Studio>(`/studios/${encodeURIComponent(slug)}`);
 export const getSession = (id: string) => request<SessionView>(`/sessions/${id}`);
 export const getSpec = (id: string, version?: number) =>
   request<AppSpec>(`/sessions/${id}/spec${version ? `?version=${version}` : ''}`);
@@ -76,7 +89,14 @@ export const withdrawProposal = (id: string, expected_version: number) =>
 export const reopenProposal = (id: string, expected_version: number) =>
   request<SessionView>(`/sessions/${id}/reopen`, post({expected_version}));
 export const getMySubmission = (id: string) => request<MySubmission | null>(`/sessions/${id}/submission`);
-export const myExportUrl = (id: string) => `${base}/sessions/${id}/submission/export.json`;
+/** The export needs the token, so it is fetched and saved as a file instead of a plain link. */
+export async function downloadMyExport(id: string) {
+  const data = await request<unknown>(`/sessions/${id}/submission/export.json`);
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'}));
+  const a = Object.assign(document.createElement('a'), {href: url, download: `mudrik-proposal-${id.slice(0, 8)}.json`});
+  a.click();
+  URL.revokeObjectURL(url);
+}
 
 export function uploadReferences(id: string, version: number, files: File[]) {
   const body = new FormData();

@@ -58,6 +58,6 @@ SUS: Brooke (1996), free to use with attribution. The baseline group answers the
 
 ## Before the first session
 - [ ] LLM provider set and the 3.3 gold run done (otherwise chat-to-spec answers `not_configured` and the Mudrik group cannot start from chat).
-- [ ] Laptop charged, app started with `start.bat`, a test run of the full loop done.
+- [ ] Laptop charged, API and app started in two terminals, a test run of the full loop done.
 - [ ] Google Form for the baseline group with the same topics the chat asks (purpose, users, features, platforms, budget, deadline).
 - [ ] Printed brief cards, consent text, SUS sheets, stopwatch.

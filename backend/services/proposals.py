@@ -18,10 +18,15 @@ from copy import deepcopy
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from sqlalchemy import insert, select, update
+
+from backend.db import schema as db
 from backend.repository import Repository, VersionConflict
 from backend.rules.impact import scope_report
 from backend.services.company import CompanyStore, similar_projects
 from backend.state_machine import State, TransitionError
+
+COLUMNS = ('id', 'session_id', 'company_id', 'sector', 'version', 'status', 'submitted_at')
 
 DECISIONS = {'approve': State.APPROVED, 'request_changes': State.CHANGES, 'decline': State.DECLINED}
 STATUS = {State.SUBMITTED: 'submitted', State.IN_REVIEW: 'in_review', State.APPROVED: 'approved',
@@ -45,50 +50,85 @@ def _now() -> str:
 
 
 class SubmissionStore:
-    def __init__(self, repo: Repository, companies: CompanyStore) -> None:
-        self.repo, self.companies = repo, companies
+    """Submissions in the database (table ``submissions``): the fixed columns plus one JSON
+    document with the frozen spec, scope, history, similar projects, decision, comments and
+    estimate overrides."""
+
+    def __init__(self, repo: Repository, companies: CompanyStore, engine) -> None:
+        self.repo, self.companies, self.engine = repo, companies, engine
         self._lock = threading.RLock()
-        self._subs: dict[str, dict] = {}
-        self._by_session: dict[str, str] = {}
+
+    # ---- storage ----------------------------------------------------------------------------------
+    @staticmethod
+    def _from_row(row) -> dict:
+        return {**dict(row['data']), **{k: row[k] for k in COLUMNS}}
+
+    def _load(self, sub_id: str) -> dict | None:
+        with self.engine.connect() as conn:
+            row = conn.execute(select(db.submissions).where(db.submissions.c.id == sub_id)).mappings().first()
+        return self._from_row(row) if row else None
+
+    def _insert(self, sub: dict) -> None:
+        with self.engine.begin() as conn:
+            conn.execute(insert(db.submissions).values(
+                **{k: sub[k] for k in COLUMNS}, data={k: v for k, v in sub.items() if k not in COLUMNS}))
+
+    def _save(self, sub: dict) -> None:
+        with self.engine.begin() as conn:
+            conn.execute(update(db.submissions).where(db.submissions.c.id == sub['id']).values(
+                status=sub['status'], data={k: v for k, v in sub.items() if k not in COLUMNS}))
+
+    def _latest_for(self, sid: str) -> dict | None:
+        with self.engine.connect() as conn:
+            row = conn.execute(select(db.submissions).where(db.submissions.c.session_id == sid)
+                               .order_by(db.submissions.c.submitted_at.desc()).limit(1)).mappings().first()
+        return self._from_row(row) if row else None
 
     # ---- client side (6.1) ----------------------------------------------------------------------
-    def submit(self, sid: str, expected_version: int, reviewed: bool, sector: str = 'app_maker') -> dict:
+    def submit(self, sid: str, expected_version: int, reviewed: bool) -> dict:
         if not reviewed:
             raise NotReviewed('Tick "I reviewed the features and screens" before sending')
-        company_id = self.companies.default_for(sector)
-        company = self.companies.get(company_id)
         with self._lock:
+            _, company_id = self.repo.owner(sid)
+            if company_id is None:
+                raise TransitionError('This project has no studio to send it to')
+            company = self.companies.get(company_id)
+            if not self.companies.is_open(company):
+                raise TransitionError('This studio is not accepting proposals right now')
             session = self.repo.get(sid)
             if session['state'] not in (State.EDITING, State.READY):
                 raise TransitionError(f"{session['state'].value} cannot be submitted")
+            catalog = self.companies.catalog_for(company_id)
+            if not catalog or catalog.rate is None:
+                raise TransitionError('This studio has not set up its catalog and rates yet')
             path = [State.READY, State.SUBMITTED] if session['state'] == State.EDITING else [State.SUBMITTED]
             self.repo.transition(sid, path, expected_version)
             version = self.repo.get_version(sid, expected_version)
             spec = version['spec'].model_dump(mode='json')
-            scope = scope_report(spec, company['catalog'], self.companies.mean_rate(company_id))
+            scope = scope_report(spec, catalog)
             catalog_ids = [f['catalog_id'] for f in spec['features'] if f['catalog_id'] and f['status'] != 'excluded']
             sub = {
-                'id': str(uuid4()), 'session_id': sid, 'company_id': company_id, 'sector': sector,
+                'id': str(uuid4()), 'session_id': sid, 'company_id': company_id, 'sector': company['sector'],
                 'version': expected_version, 'spec': spec, 'scope': scope,
                 'history': [{k: v for k, v in e.items() if k != 'spec'} for e in self.repo.list_versions(sid)],
                 'similar_projects': similar_projects(catalog_ids, company['past_projects']),
                 'submitted_at': _now(), 'status': 'submitted', 'review_started_at': None,
                 'decision': None, 'comments': [], 'estimate_overrides': [],
-                # TODO(6.1): "email the company" needs a mail provider; the company sees it in its inbox.
+                # TODO(6.1): "email the company" needs a mail provider; the studio sees it in its inbox.
                 'notified': 'inbox only (no email provider configured)',
             }
-            self._subs[sub['id']] = sub
-            self._by_session[sid] = sub['id']
+            self._insert(sub)
             return deepcopy(sub)
 
     def withdraw(self, sid: str, expected_version: int) -> dict:
         with self._lock:
             sub = self._current(sid)
             if self.repo.get(sid)['state'] != State.SUBMITTED:
-                raise TransitionError('The company already started the review; it can no longer be withdrawn')
+                raise TransitionError('The studio already started the review; it can no longer be withdrawn')
             self.repo.transition(sid, [State.WITHDRAWN, State.EDITING], expected_version)
             sub['status'] = 'withdrawn'
             sub['withdrawn_at'] = _now()
+            self._save(sub)
             return deepcopy(sub)
 
     def reopen(self, sid: str, expected_version: int) -> None:
@@ -101,47 +141,46 @@ class SubmissionStore:
 
     def for_session(self, sid: str) -> dict | None:
         self.repo.get(sid)  # 404 for an unknown session
-        with self._lock:
-            sub_id = self._by_session.get(sid)
-            return deepcopy(self._subs[sub_id]) if sub_id else None
+        return self._latest_for(sid)
 
     def _current(self, sid: str) -> dict:
-        sub_id = self._by_session.get(sid)
-        if not sub_id:
+        sub = self._latest_for(sid)
+        if sub is None:
             raise VersionConflict('This project has not been sent yet')
-        return self._subs[sub_id]
+        return sub
 
-    # ---- company side (6.2) ----------------------------------------------------------------------
+    # ---- studio side (6.2) ----------------------------------------------------------------------
     def _owned(self, company_id: str, sub_id: str) -> dict:
-        sub = self._subs.get(sub_id)
+        sub = self._load(sub_id)
         if sub is None or sub['company_id'] != company_id:
             raise UnknownSubmission(sub_id)
         return sub
 
     def inbox(self, company_id: str, sector: str | None = None) -> list[dict]:
         now = datetime.now(timezone.utc)
+        q = select(db.submissions).where(db.submissions.c.company_id == company_id)
+        if sector:
+            q = q.where(db.submissions.c.sector == sector)
+        with self.engine.connect() as conn:
+            subs = [self._from_row(r) for r in conn.execute(q.order_by(db.submissions.c.submitted_at.desc())).mappings()]
         rows = []
-        with self._lock:
-            for s in self._subs.values():
-                if s['company_id'] != company_id or (sector and s['sector'] != sector):
-                    continue
-                flags = [f['feature_id'] for f in s['scope']['feasibility'] if f['status'] != 'supported']
-                review = [f.get('title') or f['id'] for f in s['spec']['features'] if f['status'] == 'needs_review']
-                waiting_until = datetime.fromisoformat((s['decision'] or {}).get('at') or s.get('withdrawn_at') or now.isoformat())
-                rows.append({
-                    'id': s['id'], 'session_id': s['session_id'], 'sector': s['sector'],
-                    'app_name': s['spec']['meta'].get('name') or '', 'category': s['spec']['meta']['category'],
-                    'version': s['version'], 'status': s['status'], 'submitted_at': s['submitted_at'],
-                    'days_waiting': (waiting_until - datetime.fromisoformat(s['submitted_at'])).days,
-                    'budget_fit': s['scope']['budget_fit'], 'estimate': s['scope']['estimate'],
-                    'budget_sar_max': s['spec']['constraints'].get('budget_sar_max'),
-                    'risk_flags': len(flags) + len(review) + len(s['scope']['estimate']['unpriced']),
-                })
-        return sorted(rows, key=lambda r: r['submitted_at'], reverse=True)
+        for s in subs:
+            flags = [f['feature_id'] for f in s['scope']['feasibility'] if f['status'] != 'supported']
+            review = [f.get('title') or f['id'] for f in s['spec']['features'] if f['status'] == 'needs_review']
+            waiting_until = datetime.fromisoformat((s['decision'] or {}).get('at') or s.get('withdrawn_at') or now.isoformat())
+            rows.append({
+                'id': s['id'], 'session_id': s['session_id'], 'sector': s['sector'],
+                'app_name': s['spec']['meta'].get('name') or '', 'category': s['spec']['meta']['category'],
+                'version': s['version'], 'status': s['status'], 'submitted_at': s['submitted_at'],
+                'days_waiting': (waiting_until - datetime.fromisoformat(s['submitted_at'])).days,
+                'budget_fit': s['scope']['budget_fit'], 'estimate': s['scope']['estimate'],
+                'budget_sar_max': s['spec']['constraints'].get('budget_sar_max'),
+                'risk_flags': len(flags) + len(review) + len(s['scope']['estimate']['unpriced']),
+            })
+        return rows
 
     def get(self, company_id: str, sub_id: str) -> dict:
-        with self._lock:
-            return deepcopy(self._owned(company_id, sub_id))
+        return self._owned(company_id, sub_id)
 
     def start_review(self, company_id: str, sub_id: str) -> dict:
         with self._lock:
@@ -149,7 +188,8 @@ class SubmissionStore:
             if sub['status'] == 'submitted':
                 self.repo.transition(sub['session_id'], [State.IN_REVIEW], None)
                 sub['status'], sub['review_started_at'] = 'in_review', _now()
-            return deepcopy(sub)
+                self._save(sub)
+            return sub
 
     def decide(self, company_id: str, reviewer: str, sub_id: str, decision: str, reason: str,
                comments: list[dict], override: dict | None) -> dict:
@@ -178,7 +218,8 @@ class SubmissionStore:
                 # Every reviewer override is kept with the original estimate: future training data.
                 sub['estimate_overrides'].append({**override, 'original': deepcopy(sub['scope']['estimate']),
                                                   'by': reviewer, 'at': at})
-            return deepcopy(sub)
+            self._save(sub)
+            return sub
 
 
 def client_view(sub: dict | None) -> dict | None:

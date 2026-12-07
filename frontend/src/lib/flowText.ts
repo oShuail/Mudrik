@@ -19,7 +19,7 @@ const ar = {
       supported: 'مدعومة', needs_provider_setup: 'تحتاج إعداد مزوّد', not_offered: 'غير مقدّمة', unknown: 'خارج الكتالوج',
     } as Record<string, string>,
     category: {ordering: 'طلبات', booking: 'حجوزات', listings: 'عروض عقارية'} as Record<string, string>,
-    estimateSource: {'demo company catalog and rates': 'كتالوج وأسعار الشركة التجريبية'} as Record<string, string>,
+    estimateSource: {'studio catalog and rates': 'كتالوج الشركة وأسعارها'} as Record<string, string>,
   },
   proposal: {
     subtitle: 'ملخص ما سيُتفق عليه: الميزات والشاشات والتكلفة التقديرية، من النسخة الحالية للمشروع.',
@@ -139,7 +139,7 @@ const ar = {
     fixture: 'مشروع تجريبي (مقهى)',
     fixtureHint: 'نموذج مقهى مكتوب يدوياً لتجربة المنصة، وليس ناتج الذكاء الاصطناعي.',
     welcomeTitle: 'ابدأ مشروعك',
-    welcomeBody: 'ابدأ محادثة جديدة وصف فكرتك، أو افتح المشروع التجريبي لتجربة المعاينة والمحرر.',
+    welcomeBody: 'اختر الشركة، ثم ابدأ محادثة جديدة وصف فكرتك.',
     placeholder: 'اكتب فكرة تطبيقك…',
     send: 'إرسال',
     you: 'أنت', assistant: 'مُدرِك',
@@ -150,6 +150,7 @@ const ar = {
     tools: 'أدوات المشروع',
     open: {preview: 'معاينة', editor: 'المحرر', versions: 'الإصدارات', proposal: 'المقترح'},
     prototype: 'النموذج',
+    noPrototype: 'يظهر النموذج هنا بعد أول محادثة.',
     teamNote: 'بطاقات الأثر والمراجع من عمل الفريق وتظهر بلغتها الحالية.',
   },
   panel: {
@@ -190,7 +191,7 @@ const en: FlowText = {
     fit: {within_budget: 'Within budget', may_exceed: 'May exceed budget', over_budget: 'Over budget', needs_review: 'Needs review', no_budget: 'No budget set'},
     feasibility: {supported: 'Supported', needs_provider_setup: 'Needs provider setup', not_offered: 'Not offered', unknown: 'Not in catalog'},
     category: {ordering: 'Ordering', booking: 'Booking', listings: 'Listings'},
-    estimateSource: {'demo company catalog and rates': 'Demo studio catalog and rates'},
+    estimateSource: {'studio catalog and rates': 'The studio’s catalog and rates'},
   },
   proposal: {
     subtitle: 'What both sides will agree on: features, screens and the estimated cost, from the project’s current version.',
@@ -310,7 +311,7 @@ const en: FlowText = {
     fixture: 'Demo project (café)',
     fixtureHint: 'A hand-written café prototype to try the platform; not AI output.',
     welcomeTitle: 'Start your project',
-    welcomeBody: 'Start a new chat and describe your idea, or open the demo project to try the preview and the editor.',
+    welcomeBody: 'Choose the studio, then start a new chat and describe your idea.',
     placeholder: 'Describe your app idea…',
     send: 'Send',
     you: 'You', assistant: 'Mudrik',
@@ -321,6 +322,7 @@ const en: FlowText = {
     tools: 'Project tools',
     open: {preview: 'Preview', editor: 'Editor', versions: 'Versions', proposal: 'Proposal'},
     prototype: 'Prototype',
+    noPrototype: 'The prototype appears here after the first chat.',
     teamNote: 'The impact and reference cards are teammates’ work and show in their current language.',
   },
   panel: {

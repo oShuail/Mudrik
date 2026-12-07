@@ -1,37 +1,19 @@
 'use client';
-// Projects opened in this browser. The API keeps sessions in memory and has no "list sessions"
-// endpoint (and no accounts), so the platform remembers the session ids it created here and asks the
-// API for each one's live state. Nothing here is invented: a session the API no longer knows is shown
-// as unavailable.
+// The signed-in client's projects. The API owns the list and checks ownership on every call;
+// this file only remembers which project is open in the inner pages.
 import {useCallback, useEffect, useState} from 'react';
 import {ApiError, getSession, type SessionView} from './api';
 
-export interface ProjectRef { id: string; created_at: string }
-const LIST_KEY = 'mudrik.projects';
 const CURRENT_KEY = 'mudrik.currentProject';
 
-const read = (): ProjectRef[] => {
-  try { const v = JSON.parse(window.localStorage.getItem(LIST_KEY) ?? '[]'); return Array.isArray(v) ? v : []; }
-  catch { return []; }
-};
-
-export function rememberProject(id: string) {
-  const list = read().filter(p => p.id !== id);
-  window.localStorage.setItem(LIST_KEY, JSON.stringify([{id, created_at: new Date().toISOString()}, ...list].slice(0, 50)));
-  window.localStorage.setItem(CURRENT_KEY, id);
-}
-export const listProjects = (): ProjectRef[] => read();
+/** The project the inner pages (preview, editor, versions, proposal) show. The list itself comes
+ * from the signed-in client's account (GET /me/sessions), not from this browser. */
 export const currentProjectId = (): string | null => window.localStorage.getItem(CURRENT_KEY);
 export const openProject = (id: string) => window.localStorage.setItem(CURRENT_KEY, id);
 export const closeProject = () => window.localStorage.removeItem(CURRENT_KEY);
-export function forgetProject(id: string) {
-  window.localStorage.setItem(LIST_KEY, JSON.stringify(read().filter(p => p.id !== id)));
-  if (currentProjectId() === id) closeProject();
-}
-export function forgetAllProjects() {
-  window.localStorage.removeItem(LIST_KEY);
-  closeProject();
-}
+export const rememberProject = openProject;
+/** The studio a client last chose (from its /start/<studio> link or the workspace picker). */
+export const PICKED_STUDIO = 'mudrik.pickedStudio';
 
 export type ProjectStatus = 'loading' | 'none' | 'missing' | 'error' | 'ready';
 

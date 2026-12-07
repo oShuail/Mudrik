@@ -13,11 +13,10 @@ services:
       - MUDRIK_QWEN_BASE_URL
       - MUDRIK_QWEN_MODEL
       - QWEN_API_KEY
-      # 6.3 studio sign-in: unset locally = demo account studio@demo.sa / mudrik-demo
+      # database and sign-in (see backend/.env.example); unset DATABASE_URL = SQLite inside the container
+      - DATABASE_URL
       - MUDRIK_ENV
       - MUDRIK_SECRET
-      - MUDRIK_COMPANY_USERS
-      - MUDRIK_DEMO_PASSWORD
       - FRONTEND_ORIGIN=${FRONTEND_ORIGIN:-http://localhost:3000}
     ports: ["127.0.0.1:8000:8000"]
   frontend:

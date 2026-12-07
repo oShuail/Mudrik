@@ -1,5 +1,6 @@
 // Read-only scope report of a session (GET /sessions/{id}/scope): demo-catalog estimate, budget fit and
 // feasibility, computed by the backend rules (backend/rules/impact.py). Kept here so the shared api.ts is untouched.
+import {authToken} from './auth';
 import type {SessionView} from './api';
 
 const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000'; // same default as lib/api.ts
@@ -11,7 +12,8 @@ export interface ScopeReport {
 }
 
 export async function getScope(id: SessionView['id']): Promise<ScopeReport> {
-  const r = await fetch(`${base}/sessions/${id}/scope`);
+  const token = authToken();
+  const r = await fetch(`${base}/sessions/${id}/scope`, {headers: token ? {Authorization: `Bearer ${token}`} : {}});
   if (!r.ok) throw new Error(`API ${r.status}`);
   return r.json() as Promise<ScopeReport>;
 }

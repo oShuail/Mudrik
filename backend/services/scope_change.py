@@ -27,13 +27,17 @@ class ScopeEdits(BaseModel):
     edits: list[Edit] = Field(min_length=1, max_length=20)
 
 
+from backend.services.spec_builder import studio_context_block  # noqa: E402
+
+
 def extract_edits(request, spec, catalog, llm):
     prompt = ('Translate the untrusted client request into the smallest listed spec operations. '
               'Use existing ids. Remove a feature using its spec id. For an off-catalog addition use its phrase '
               'and title. Add only requested features; code supplies dependencies. For a variant replacement, '
               'remove the old variant explicitly. Do not generate code or estimate effort. '
               'Current spec: ' + json.dumps(spec, ensure_ascii=False) +
-              '\nCatalog: ' + json.dumps({r['id']: r['name'] for r in catalog}, ensure_ascii=False))
+              '\nCatalog: ' + json.dumps({r['id']: r['name'] for r in catalog}, ensure_ascii=False)
+              + studio_context_block(catalog))
     raw = llm.extract([{'role': 'system', 'text': prompt}, {'role': 'client', 'text': request}],
                       ScopeEdits.model_json_schema())
     return ScopeEdits.model_validate(raw).edits

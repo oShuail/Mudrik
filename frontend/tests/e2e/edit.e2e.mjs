@@ -1,6 +1,6 @@
 // 3.4: select-to-edit in the workspace -> versioned edit -> re-render < 3 s -> Undo / restore.
 // Needs the backend (E2E_API_URL) and the frontend; no LLM provider is configured for this test.
-import {BASE, scenario, sleep} from './cdp.mjs';
+import {BASE, fixtureProject, newClient, scenario, signInBrowser, sleep} from './cdp.mjs';
 
 await scenario('edit, version label, undo', 9344, async (b, expect) => {
   const frame = `document.querySelector('iframe.phone').contentDocument`;
@@ -20,14 +20,10 @@ await scenario('edit, version label, undo', 9344, async (b, expect) => {
     el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', {bubbles: true})); })()`).then(() => sleep(200));
   const apply = async waitExpr => { const t0 = Date.now(); await b.click('.edit-props [data-action=apply]'); await b.waitFor(waitExpr); return Date.now() - t0; };
 
-  await b.goto(BASE + '/workspace');
-  // The preview shows the fixture before any session exists, so wait for the session's edit panel
-  // itself; retry the click once in case it landed before React hydrated the page.
-  await b.click('[data-action=fixture]');
-  await b.waitFor(`document.querySelector('.edit-toggle input')`, 4000).catch(async () => {
-    await b.click('[data-action=fixture]');
-    await b.waitFor(`document.querySelector('.edit-toggle input')`);
-  });
+  const account = await newClient();
+  await signInBrowser(b, account, (await fixtureProject(account.token)).id);
+  await b.goto(BASE + '/workspace');  // reopens the client's open project
+  await b.waitFor(`document.querySelector('.edit-toggle input')`);
   await b.waitFor(`${frame}?.querySelector('[data-id=c_login_btn]')`);
   await b.evaluate(`document.querySelector('.edit-toggle input').click()`); await sleep(300);
   expect(await b.evaluate(`!!${frame}.querySelector('.p-node.is-editable')`), 'edit mode outlines components');

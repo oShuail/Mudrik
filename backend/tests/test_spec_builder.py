@@ -155,7 +155,7 @@ client = TestClient(main.app)
 def test_intake_generates_first_version_and_moves_to_editing(monkeypatch):
     scenario = GOLD[0]
     monkeypatch.setattr(main, 'llm_factory', lambda: ScriptedLLM({**oracle_draft(scenario), 'users': ['customers']}))
-    sid = client.post('/sessions/intake').json()['id']
+    sid = client.post('/sessions/intake', json={'studio': 'test-studio'}).json()['id']
     body = client.post(f'/sessions/{sid}/messages', json={'text': scenario['messages'][0]}).json()
     assert body['route'] == 'generated' and body['state'] == 'editing' and body['version'] == 1
     assert body['mode'] == 'live'
@@ -165,7 +165,7 @@ def test_intake_generates_first_version_and_moves_to_editing(monkeypatch):
 
 def test_intake_failure_stays_in_intake(monkeypatch):
     monkeypatch.setattr(main, 'llm_factory', lambda: ScriptedLLM({'bad': 1}, {'bad': 2}))
-    sid = client.post('/sessions/intake').json()['id']
+    sid = client.post('/sessions/intake', json={'studio': 'test-studio'}).json()['id']
     body = client.post(f'/sessions/{sid}/messages', json={'text': 'ابي تطبيق'}).json()
     assert body['route'] == 'rejected' and body['state'] == 'intake' and body['spec'] is None
 
@@ -173,6 +173,6 @@ def test_intake_failure_stays_in_intake(monkeypatch):
 def test_intake_without_provider_is_explicit(monkeypatch):
     monkeypatch.delenv('MUDRIK_LLM_PROVIDER', raising=False)
     monkeypatch.setattr(main, 'llm_factory', main.get_llm)
-    sid = client.post('/sessions/intake').json()['id']
+    sid = client.post('/sessions/intake', json={'studio': 'test-studio'}).json()['id']
     body = client.post(f'/sessions/{sid}/messages', json={'text': 'ابي تطبيق'}).json()
     assert body['route'] == 'not_configured' and body['state'] == 'intake'

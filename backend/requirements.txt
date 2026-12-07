@@ -13,3 +13,6 @@ python-multipart==0.0.34
 numpy==2.2.6
 scikit-learn==1.6.1
 joblib==1.5.1
+# Database: Supabase Postgres in production (psycopg 3), SQLite locally when DATABASE_URL is unset
+sqlalchemy==2.0.36
+psycopg[binary]==3.2.3

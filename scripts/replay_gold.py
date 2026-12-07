@@ -28,6 +28,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import uuid
 import statistics
 import sys
 import time
@@ -45,31 +47,64 @@ class NotConfigured(RuntimeError):
 
 
 # ---- transport ---------------------------------------------------------------------------
+def _signed_in(call_raw):
+    """Sign up a throwaway client (projects need an owner) and pick the studio to send to:
+    MUDRIK_TOKEN / MUDRIK_STUDIO when set, else a new eval client and the first listed studio."""
+    token = os.getenv('MUDRIK_TOKEN')
+    if not token:
+        status, body = call_raw('POST', '/auth/signup', {'email': f'eval-{uuid.uuid4().hex[:12]}@mudrik.local',
+                                                         'password': uuid.uuid4().hex, 'name': 'Evaluation run'}, None)
+        if status != 201:
+            raise RuntimeError(f'Could not sign up an evaluation client: {status} {body}')
+        token = body['token']
+    studio = os.getenv('MUDRIK_STUDIO')
+    if not studio:
+        _, studios = call_raw('GET', '/studios', None, None)
+        if not studios:
+            raise RuntimeError('No studio exists yet: create one with python -m scripts.create_studio')
+        studio = studios[0]['slug']
+
+    def call(method: str, path: str, body: dict | None = None) -> tuple[int, Any]:
+        return call_raw(method, path, body, token)
+    call.studio = studio
+    return call
+
+
 def http_client(base_url: str) -> Callable[[str, str, dict | None], tuple[int, Any]]:
     base = base_url.rstrip('/')
 
-    def call(method: str, path: str, body: dict | None = None) -> tuple[int, Any]:
+    def call_raw(method: str, path: str, body: dict | None, token: str | None) -> tuple[int, Any]:
         data = json.dumps(body).encode('utf-8') if body is not None else None
-        req = urllib.request.Request(base + path, data=data, method=method,
-                                     headers={'Content-Type': 'application/json'})
+        headers = {'Content-Type': 'application/json', **({'Authorization': f'Bearer {token}'} if token else {})}
+        req = urllib.request.Request(base + path, data=data, method=method, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=300) as r:
                 return r.status, json.loads(r.read().decode('utf-8'))
         except urllib.error.HTTPError as exc:
             return exc.code, json.loads(exc.read().decode('utf-8') or 'null')
-    return call
+    return _signed_in(call_raw)
 
 
 def in_process_client() -> Callable[[str, str, dict | None], tuple[int, Any]]:
+    """The API in this process, on a throwaway SQLite database (never the real one), with the
+    fixture endpoint on and one evaluation studio started from the sample catalog."""
+    import sys as _sys
+    if 'backend.main' not in _sys.modules:
+        import tempfile
+        os.environ['DATABASE_URL'] = f"sqlite:///{tempfile.mkdtemp(prefix='mudrik-eval-')}/eval.db"
+        os.environ.setdefault('MUDRIK_SECRET', uuid.uuid4().hex)
+    os.environ['MUDRIK_ENABLE_FIXTURE'] = '1'
     from fastapi.testclient import TestClient
 
     import backend.main as main
+    if not main.companies.ids():
+        main.companies.create_company('Evaluation studio', 'eval-studio')
     client = TestClient(main.app)
 
-    def call(method: str, path: str, body: dict | None = None) -> tuple[int, Any]:
-        r = client.request(method, path, json=body)
+    def call_raw(method: str, path: str, body: dict | None, token: str | None) -> tuple[int, Any]:
+        r = client.request(method, path, json=body, headers={'Authorization': f'Bearer {token}' if token else ''})
         return r.status_code, r.json()
-    return call
+    return _signed_in(call_raw)
 
 
 # ---- scoring -----------------------------------------------------------------------------
@@ -97,7 +132,7 @@ def score(scenario: dict, spec: dict) -> dict:
 
 
 def replay(scenario: dict, call, mode: str) -> dict:
-    status, session = call('POST', '/sessions/intake', None)
+    status, session = call('POST', '/sessions/intake', {'studio': call.studio})
     if status >= 300:
         raise RuntimeError(f'could not open a session: {status} {session}')
     sid = session['id']

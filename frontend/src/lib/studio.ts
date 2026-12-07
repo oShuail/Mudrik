@@ -1,22 +1,16 @@
-// 6.2 / 6.3: studio (company) side of the API. Every /company/* call sends the reviewer's bearer token;
-// the backend scopes each answer to that reviewer's company. The token lives in localStorage only.
+// 6.2 / 6.3: studio (company) side of the API. Every /company/* call sends the signed-in studio user's
+// token (lib/auth.ts); the backend scopes each answer to that user's studio.
 import type {AppSpec} from './contracts';
 import {ApiError, type Decision, type ReviewComment, type SubmissionStatus, type VersionInfo} from './api';
+import {authToken, signOut} from './auth';
 import type {ScopeReport} from './scope';
 
 const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000'; // same default as lib/api.ts
-const KEY = 'mudrik.studio';
 
-export interface StudioUser { token: string; email: string; company_id: string; role: string }
-export const studioUser = (): StudioUser | null => {
-  try { return JSON.parse(window.localStorage.getItem(KEY) ?? 'null'); } catch { return null; }
-};
-export const signOut = () => window.localStorage.removeItem(KEY);
-
-async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const user = studioUser();
+export async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = authToken();
   const headers: Record<string, string> = {...(init.body && !(init.body instanceof FormData) ? {'Content-Type': 'application/json'} : {})};
-  if (user) headers.Authorization = `Bearer ${user.token}`;
+  if (token) headers.Authorization = `Bearer ${token}`;
   const r = await fetch(base + path, {...init, headers});
   if (r.status === 401) signOut();
   if (!r.ok) {
@@ -31,13 +25,6 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   return r.json() as Promise<T>;
 }
 
-export async function signIn(email: string, password: string): Promise<StudioUser> {
-  const user = await call<StudioUser>('/auth/login', {method: 'POST', body: JSON.stringify({email, password})});
-  window.localStorage.setItem(KEY, JSON.stringify(user));
-  return user;
-}
-export const demoLoginAvailable = () =>
-  fetch(`${base}/health`).then(r => r.json()).then(h => Boolean(h.demo_login)).catch(() => false);
 
 export type Sector = 'app_maker' | 'real_estate';
 export interface InboxRow {
@@ -60,10 +47,18 @@ export interface CatalogRow {
   id: string; name: string; category: string; platforms: string[]; effort_hours_min: number; effort_hours_max: number;
   requires: string[]; status: string;
 }
+export interface PastProject {
+  id: string; title: string; category: string; description?: string; features: string[]; platforms: string[];
+  actual_hours: number | null; duration_weeks: number | null; demo_data: boolean;
+}
+/** What the studio can and cannot build. It is added to the AI chat's prompt for this studio's projects. */
+export interface StudioContext { summary: string; can_do: string[]; cannot_do: string[]; notes: string }
+export interface CompanyReview { decision: 'approve' | 'reject'; reason: string; by: string; at: string }
 export interface CompanyProfile {
-  id: string; sectors: Sector[]; reviewer: string; catalog_source: string; catalog_count: number;
-  rates: {role: string; hourly_rate_sar: number}[];
-  past_projects: {id: string; title: string; category: string; actual_hours: number | null; duration_weeks: number | null}[];
+  id: string; slug: string; name: string; sector: Sector; reviewer: string; role: 'admin' | 'reviewer';
+  status: 'pending' | 'approved' | 'rejected'; review: CompanyReview | null; context: StudioContext;
+  catalog_source: string; catalog_count: number; rates: {role: string; hourly_rate_sar: number}[];
+  past_projects: PastProject[];
   profile: {name: string; minimum_project_sar: number; typical_timeline_weeks: number[]; integrations: string[]; demo_data: boolean};
 }
 export interface NewComment { target_type: 'feature' | 'screen' | 'general'; target_id: string; text: string }
@@ -75,6 +70,7 @@ export interface DecisionBody {
 const post = (body?: unknown): RequestInit => ({method: 'POST', ...(body === undefined ? {} : {body: JSON.stringify(body)})});
 
 export const getProfile = () => call<CompanyProfile>('/company/profile');
+export const saveContext = (body: StudioContext) => call<StudioContext>('/company/context', post(body));
 export const getCatalog = () => call<CatalogRow[]>('/company/catalog');
 export const getInbox = (sector?: Sector) => call<InboxRow[]>(`/company/submissions${sector ? `?sector=${sector}` : ''}`);
 export const getSubmission = (id: string) => call<Submission>(`/company/submissions/${id}`);
@@ -82,6 +78,15 @@ export const startReview = (id: string) => call<Submission>(`/company/submission
 export const decide = (id: string, body: DecisionBody) => call<Submission>(`/company/submissions/${id}/decision`, post(body));
 export const saveRates = (rates: {role: string; hourly_rate_sar: number}[]) =>
   call<{role: string; hourly_rate_sar: number}[]>('/company/rates', post({rates}));
+export const saveProfile = (body: {minimum_project_sar?: number; typical_timeline_weeks?: number[]}) =>
+  call<CompanyProfile['profile']>('/company/profile', post(body));
+export const addPastProject = (body: Omit<PastProject, 'demo_data' | 'description'> & {description?: string}) =>
+  call<PastProject>('/company/past-projects', post(body));
+export async function removePastProject(id: string) {
+  const token = authToken();
+  const r = await fetch(`${base}/company/past-projects/${encodeURIComponent(id)}`, {method: 'DELETE', headers: token ? {Authorization: `Bearer ${token}`} : {}});
+  if (!r.ok) throw new ApiError(r.status, r.statusText);
+}
 export function importCatalog(file: File) {
   const body = new FormData();
   body.append('file', file);

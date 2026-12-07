@@ -7,8 +7,8 @@ import ReferenceUpload from '../../components/ReferenceUpload';
 import EditPanel from '../../components/EditPanel';
 import Icon from '../../components/platform/Icon';
 import {PageHeader, StateBadge, appName} from '../../components/platform/PageParts';
-import {createIntakeSession, createSession, getSession, sendMessage, type SessionView} from '../../lib/api';
-import {currentProjectId, rememberProject} from '../../lib/projects';
+import {createIntakeSession, getSession, listStudios, sendMessage, type SessionView, type Studio} from '../../lib/api';
+import {PICKED_STUDIO, currentProjectId, rememberProject} from '../../lib/projects';
 import type {AppSpec} from '../../lib/contracts';
 import {isFromPreview, type ToPreview} from '../../lib/previewBridge';
 import {useShellLang} from '../../lib/usePlatformLang';
@@ -16,12 +16,14 @@ import {useShellLang} from '../../lib/usePlatformLang';
 type Line = {who: 'you' | 'bot'; text: string; route?: string};
 
 export default function Workspace() {
-  const {f, t} = useShellLang();
+  const {f, t, a} = useShellLang();
   const w = f.workspace;
+  const [studios, setStudios] = useState<Studio[] | null>(null);
+  const [picked, setPicked] = useState('');
   const activeSession = useRef<string | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const logEnd = useRef<HTMLDivElement>(null);
-  const [session, setSession] = useState<{id: string; state: string; mode: string} | null>(null);
+  const [session, setSession] = useState<{id: string; state: string; mode: string; studio?: Studio | null} | null>(null);
   const [pending,setPending] = useState<SessionView['pending']>(null);
   const [spec, setSpec] = useState<AppSpec | null>(null);
   const [version, setVersion] = useState<number | null>(null);
@@ -60,13 +62,23 @@ export default function Workspace() {
     say(message);
   }, [say]);
 
+  // The studio a new project is made for: the one from its /start/<studio> link, else the client picks.
+  useEffect(() => {
+    listStudios().then(list => {
+      setStudios(list);
+      const saved = window.localStorage.getItem(PICKED_STUDIO);
+      setPicked(list.some(x => x.slug === saved) ? saved! : list.length === 1 ? list[0].slug : '');
+    }).catch(() => setStudios([]));
+  }, []);
+  const pick = (slug: string) => { setPicked(slug); window.localStorage.setItem(PICKED_STUDIO, slug); };
+
   // Reopen the project the other platform pages are showing (projects, preview, editor, versions).
   useEffect(() => {
     const id = currentProjectId();
     if (!id || activeSession.current) return;
     getSession(id).then(view => {
       if (activeSession.current) return;
-      activeSession.current = view.id; setSession({id: view.id, state: view.state, mode: view.mode});
+      activeSession.current = view.id; setSession({id: view.id, state: view.state, mode: view.mode, studio: view.studio});
       setSpec(view.spec); setVersion(view.version); setPending(view.pending ?? null);
     }).catch(() => { /* gone (server restarted) or API down: start fresh */ });
   }, []);
@@ -75,7 +87,7 @@ export default function Workspace() {
     setBusy(true);
     try {
       const s = await make();
-      activeSession.current = s.id; rememberProject(s.id); setPending(null); setSession({id: s.id, state: s.state, mode: s.mode});
+      activeSession.current = s.id; rememberProject(s.id); setPending(null); setSession({id: s.id, state: s.state, mode: s.mode, studio: s.studio});
       setSpec(s.spec); setVersion(s.spec ? s.spec.spec_version : null); setSelectedId(null);
       setLog([{who: 'bot', text: message}]); say(message);
     } catch (e) { say(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
@@ -99,10 +111,15 @@ export default function Workspace() {
     <main className="mk-page mk-ws">
       <PageHeader title={t.nav.chat} subtitle={w.subtitle} actions={
         <>
-          <button type="button" className="mk-btn mk-btn-primary mk-btn-sm" data-action="new-chat" disabled={busy}
-            onClick={() => begin(createIntakeSession, w.started)}><Icon name="plus" size={18} />{w.newChat}</button>
-          <button type="button" className="mk-btn mk-btn-ghost mk-btn-sm" data-action="fixture" disabled={busy} title={w.fixtureHint}
-            onClick={() => begin(createSession as () => Promise<SessionView>, w.created)}><Icon name="cup" size={18} />{w.fixture}</button>
+          <label className="mk-field mk-studio-pick">
+            <span className="mk-sr">{a.chooseStudio}</span>
+            <select value={picked} onChange={e => pick(e.target.value)} data-action="studio" aria-label={a.chooseStudio} disabled={busy || !studios?.length}>
+              <option value="">{studios && !studios.length ? a.noStudios : a.chooseStudio}</option>
+              {(studios ?? []).map(x => <option key={x.slug} value={x.slug} title={x.summary}>{x.name}</option>)}
+            </select>
+          </label>
+          <button type="button" className="mk-btn mk-btn-primary mk-btn-sm" data-action="new-chat" disabled={busy || !picked}
+            title={picked ? undefined : a.pickFirst} onClick={() => begin(() => createIntakeSession(picked), w.started)}><Icon name="plus" size={18} />{w.newChat}</button>
         </>
       } />
       <div className="mk-ws-grid">
@@ -113,7 +130,7 @@ export default function Workspace() {
                 <span className="mk-avatar"><Icon name="spark" size={18} /></span>
                 <div>
                   <strong>{name || f.workspace.session}</strong>
-                  <small className="mk-muted"><bdi>{session.id.slice(0, 8)}</bdi></small>
+                  <small className="mk-muted">{session.studio ? <bdi>{session.studio.name}</bdi> : <bdi>{session.id.slice(0, 8)}</bdi>}</small>
                 </div>
                 <span className="mk-spacer" />
                 <StateBadge state={session.state} />
@@ -125,6 +142,7 @@ export default function Workspace() {
                 <span className="mk-feature-icon"><Icon name="chat" size={24} /></span>
                 <h2>{w.welcomeTitle}</h2>
                 <p className="mk-muted">{w.welcomeBody}</p>
+                {!picked && <p className="mk-note"><Icon name="building" size={14} />{a.pickFirst}</p>}
               </div>
             )}
             {log.length > 0 && (
@@ -168,7 +186,8 @@ export default function Workspace() {
           )}
         </section>
         <section className="mk-stage mk-ws-stage" aria-label={w.prototype}>
-          <div className="mk-device"><iframe ref={frame} className="phone" title={w.prototype} src="/preview" onLoad={pushSpec} /></div>
+          {spec ? <div className="mk-device"><iframe ref={frame} className="phone" title={w.prototype} src="/preview" onLoad={pushSpec} /></div>
+            : <div className="mk-device mk-device-empty"><Icon name="phone" size={40} /><p className="mk-muted">{w.noPrototype}</p></div>}
           {spec && (
             <nav className="mk-ws-links" aria-label={w.tools}>
               <a className="mk-chip" href="/app-preview"><Icon name="phone" size={16} />{w.open.preview}</a>

@@ -170,7 +170,7 @@ def test_api_chat_to_edit_with_adapter(monkeypatch):
     server = FakeServer(*(answer(oracle_draft(scenario)) for _ in range(3)))
     llm = server.llm()
     monkeypatch.setattr(main, 'llm_factory', lambda: llm)
-    sid = client.post('/sessions/intake').json()['id']
+    sid = client.post('/sessions/intake', json={'studio': 'test-studio'}).json()['id']
     body = client.post(f'/sessions/{sid}/messages', json={'text': scenario['messages'][0]}).json()
     for text in scenario['messages'][1:]:
         if body['route'] == 'generated':
@@ -189,7 +189,7 @@ def test_api_unreachable_model_keeps_intake(monkeypatch):
     server = FakeServer(httpx.ConnectError('refused'), httpx.ConnectError('refused'))
     llm = server.llm()
     monkeypatch.setattr(main, 'llm_factory', lambda: llm)
-    sid = client.post('/sessions/intake').json()['id']
+    sid = client.post('/sessions/intake', json={'studio': 'test-studio'}).json()['id']
     body = client.post(f'/sessions/{sid}/messages', json={'text': 'ابي تطبيق'}).json()
     assert body['route'] == 'rejected' and body['state'] == 'intake' and body['spec'] is None
 

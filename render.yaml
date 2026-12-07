@@ -12,7 +12,7 @@ services:
         value: production
       - key: MUDRIK_SECRET
         generateValue: true
-      - key: MUDRIK_COMPANY_USERS      # email:password:demo-studio
+      - key: DATABASE_URL              # Supabase "Session pooler" URI with the database password
         sync: false
       - key: FRONTEND_ORIGIN           # the Vercel URL, e.g. https://mudrik.vercel.app
         sync: false

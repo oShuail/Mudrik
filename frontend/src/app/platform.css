@@ -529,3 +529,50 @@ a.mk-nav-item:hover{background:rgba(120,153,232,.08);color:var(--mk-text)}
   .mk-card{background:#fff !important;box-shadow:none !important;border:1px solid #ccc !important;break-inside:avoid}
   .mk-badge{color:#111 !important;background:#eee !important;border-color:#bbb !important}
 }
+
+/* Accounts: signed-in box in the sidebar */
+.mk-account{position:relative}
+.mk .mk-account-out{margin-inline-start:auto;inline-size:32px;block-size:32px}
+.mk-shell[data-collapsed=true] .mk-account-out{display:none}
+.mk .mk-studio-pick select{min-inline-size:200px}
+.mk-device-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-block-size:520px;text-align:center;padding:24px;color:var(--mk-text-2)}
+.mk fieldset.mk-field{border:0;padding:0;margin:0;min-inline-size:0}
+.mk fieldset.mk-field label{display:inline-flex;align-items:center;gap:4px;color:var(--mk-text)}
+
+/* ---- company registration, status banner, AI context, Mudrik admin dashboard ---------------- */
+.mk-register-main{grid-template-columns:minmax(0,640px);justify-content:center}
+.mk-register-card{width:100%}
+.mk-register-group{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:12px}
+.mk-register-group legend{font-weight:600;margin-block-end:8px;padding:0}
+.mk-sector-pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.mk-sector-option{display:flex;align-items:flex-start;gap:12px;padding:14px;border-radius:14px;border:1px solid var(--mk-line);cursor:pointer}
+.mk-sector-option input{position:absolute;opacity:0;pointer-events:none}
+.mk-sector-option:has(input:checked){border-color:var(--mk-primary);background:rgba(79,110,247,.12)}
+.mk-sector-option:has(input:focus-visible){outline:2px solid var(--mk-primary);outline-offset:2px}
+.mk-sector-option[data-disabled]{opacity:.55;cursor:not-allowed}
+.mk-sector-option strong{display:flex;align-items:center;gap:8px}
+.mk-sector-option small{display:block;color:var(--mk-text-2);margin-block-start:4px;font-size:.82rem}
+.mk-status-banner{display:flex;gap:14px;align-items:flex-start;border-inline-start:4px solid #D6A342}
+.mk-status-banner h2{font-size:1.05rem;margin:0 0 4px}
+.mk-status-banner[data-tone=rejected]{border-inline-start-color:#DC5A5A}
+.mk-ctx textarea{min-height:110px}
+.mk-ctx-preview{white-space:pre-wrap;font-size:.82rem;background:rgba(10,18,40,.5);border:1px solid var(--mk-line);border-radius:12px;padding:12px;max-height:260px;overflow:auto}
+.mk-admin-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:18px;align-items:start}
+.mk-admin-list{display:flex;flex-direction:column;gap:6px}
+.mk .mk-admin-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;text-align:start;padding:12px 14px;border-radius:12px;border:1px solid var(--mk-line);background:transparent;color:inherit;cursor:pointer}
+.mk .mk-admin-row[aria-pressed=true]{border-color:var(--mk-primary);background:rgba(79,110,247,.12)}
+.mk-admin-row small{color:var(--mk-text-2)}
+.mk-admin-detail{display:flex;flex-direction:column;gap:14px}
+.mk-admin-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mk-tabs{display:flex;flex-wrap:wrap;gap:6px}
+@media (max-width:980px){.mk-admin-grid{grid-template-columns:1fr}}
+.mk-register-card textarea{padding:11px 14px;border-radius:12px;border:1px solid var(--mk-line-strong);background:rgba(10,18,40,.65);color:var(--mk-text);font:inherit;text-align:start;resize:vertical}
+.mk-register-card textarea:focus{outline:none;border-color:var(--mk-accent);box-shadow:0 0 0 3px rgba(120,153,232,.2)}
+.mk-ctx textarea[name=can_do],.mk-ctx textarea[name=cannot_do]{min-height:200px}
+.mk-stats-5{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media (max-width:1100px){.mk-stats-5{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.mk-stats-5{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.mk-share{display:flex;flex-direction:column;gap:12px}
+.mk-share-row{display:flex;gap:8px;align-items:center}
+.mk-share-row input{flex:1;min-width:0;padding:10px 14px;border-radius:12px;border:1px solid var(--mk-line-strong);background:rgba(10,18,40,.65);color:var(--mk-text);font:inherit}

@@ -185,7 +185,7 @@ def test_api_chat_to_edit_with_adapter(monkeypatch):
     scenario = GOLD[0]
     fake = FakeClient(answer({**oracle_draft(scenario), 'users': ['customers']}))
     monkeypatch.setattr(main, 'llm_factory', lambda: AnthropicLLM(fake))
-    sid = client.post('/sessions/intake').json()['id']
+    sid = client.post('/sessions/intake', json={'studio': 'test-studio'}).json()['id']
     body = client.post(f'/sessions/{sid}/messages', json={'text': scenario['messages'][0]}).json()
     assert body['route'] == 'generated' and body['version'] == 1
     button = next(c for s in body['spec']['screens'] for c in s['components'] if c['type'] == 'PrimaryButton')
@@ -199,7 +199,7 @@ def test_api_chat_to_edit_with_adapter(monkeypatch):
 def test_api_refusal_keeps_intake(monkeypatch):
     fake = FakeClient(answer(stop_reason='refusal'), answer(stop_reason='refusal'))
     monkeypatch.setattr(main, 'llm_factory', lambda: AnthropicLLM(fake))
-    sid = client.post('/sessions/intake').json()['id']
+    sid = client.post('/sessions/intake', json={'studio': 'test-studio'}).json()['id']
     body = client.post(f'/sessions/{sid}/messages', json={'text': 'ابي تطبيق'}).json()
     assert body['route'] == 'rejected' and body['state'] == 'intake' and body['spec'] is None
 

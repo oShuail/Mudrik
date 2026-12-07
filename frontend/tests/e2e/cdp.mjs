@@ -50,6 +50,11 @@ export async function launch(port = 9333) {
   const q = JSON.stringify;
   const b = {
     send, evaluate,
+    /** PNG of the viewport (base64), for checking a page by eye while developing. */
+    screenshot: async (w = 1400, h = 1000) => {
+      await send('Emulation.setDeviceMetricsOverride', {width: w, height: h, deviceScaleFactor: 1, mobile: w < 600});
+      return (await send('Page.captureScreenshot', {format: 'png'})).result?.data;
+    },
     goto: async url => { await send('Page.enable'); await send('Page.navigate', {url}); await sleep(1500); },
     waitFor: async (expression, timeout = 8000) => {
       const end = Date.now() + timeout;
@@ -65,10 +70,11 @@ export async function launch(port = 9333) {
         if (!el) throw new Error('no ' + ${q(sel)} + ' with text ' + ${q(text)}); el.click(); })()`);
       await sleep(150);
     },
-    /** Set an input/select value the way React sees a user edit. */
+    /** Set an input/textarea/select value the way React sees a user edit. */
     fill: async (sel, value, root = 'document') => {
       await evaluate(`(() => { const el = ${root}.querySelector(${q(sel)}); if (!el) throw new Error('missing ' + ${q(sel)});
-        const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+        const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype
+          : el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
         Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, ${q(value)});
         el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', {bubbles: true})); })()`);
       await sleep(300); // let React re-render (enables buttons that depend on the value)
@@ -86,4 +92,38 @@ export async function scenario(name, port, body) {
   try { await body(b, expect); console.log(`PASS ${name}`); }
   catch (e) { console.error(`FAIL ${name}: ${e.message}`); process.exitCode = 1; }
   finally { b.close(); }
+}
+
+// ---- accounts (real sign-in: the API refuses project data without a client token) ----------------
+// The API for these tests runs with MUDRIK_ENABLE_FIXTURE=1 on its own database, with one studio made by
+// scripts/create_studio.py (see README.md). Defaults match the README commands.
+export const STUDIO = process.env.E2E_STUDIO ?? 'e2e-studio';
+export const STUDIO_EMAIL = process.env.E2E_STUDIO_EMAIL ?? 'admin@e2e-studio.test';
+export const STUDIO_PASSWORD = process.env.E2E_STUDIO_PASSWORD ?? 'e2e-studio-pass';
+
+export async function api(path, {token, method = 'GET', body} = {}) {
+  const r = await fetch(API + path, {method, headers: {'Content-Type': 'application/json', ...(token ? {Authorization: `Bearer ${token}`} : {})},
+    body: body === undefined ? undefined : JSON.stringify(body)});
+  return {status: r.status, body: await r.json().catch(() => null)};
+}
+
+/** A fresh client account: {token, user}. */
+export async function newClient() {
+  const r = await api('/auth/signup', {method: 'POST', body: {email: `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@client.test`, password: 'e2e-client-pass', name: 'E2E client'}});
+  if (r.status !== 201) throw new Error('sign-up failed: ' + JSON.stringify(r));
+  return r.body;
+}
+
+/** Store an account in the browser the way the sign-in page does, optionally with an open project. */
+export async function signInBrowser(b, account, projectId) {
+  await b.goto(BASE + '/');
+  await b.evaluate(`localStorage.clear(); localStorage.setItem('mudrik.auth', ${JSON.stringify(JSON.stringify(account))});
+    ${projectId ? `localStorage.setItem('mudrik.currentProject', ${JSON.stringify(projectId)});` : ''}`);
+}
+
+/** The hand-written coffee spec as a project of this client (test-only fixture endpoint). */
+export async function fixtureProject(token) {
+  const r = await api('/sessions', {token, method: 'POST', body: {studio: STUDIO}});
+  if (r.status !== 201) throw new Error('fixture project failed (is MUDRIK_ENABLE_FIXTURE=1 set on the API?): ' + JSON.stringify(r));
+  return r.body;
 }

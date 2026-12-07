@@ -17,7 +17,7 @@ def test_round_cap(monkeypatch, scenario):
     if scenario['brief_type'] == 'vague':
         draft['features'] = []
     monkeypatch.setattr(main, 'llm_factory', lambda: ScriptedLLM(draft))
-    sid = client.post('/sessions/intake').json()['id']
+    sid = client.post('/sessions/intake', json={'studio': 'test-studio'}).json()['id']
     for turn in range(3):
         text = scenario['messages'][min(turn, len(scenario['messages']) - 1)]
         body = client.post(f'/sessions/{sid}/messages', json={'text': text}).json()

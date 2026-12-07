@@ -5,6 +5,7 @@
 import {useEffect, useState, type ReactNode} from 'react';
 import Icon from './Icon';
 import Logo from './Logo';
+import {isMudrik, isStudio, loginUrl, signOut, useUser} from '../../lib/auth';
 import {ShellLangContext, usePlatformLang} from '../../lib/usePlatformLang';
 import type {PlatformText} from '../../lib/platformText';
 
@@ -20,13 +21,25 @@ const CLIENT_NAV: {key: NavKey; icon: string; href: string | null}[] = [
   {key: 'proposal', icon: 'doc', href: '/proposal'},
 ];
 const STUDIO_NAV: typeof CLIENT_NAV = [{key: 'company', icon: 'dashboard', href: '/company'}];
+const MUDRIK_NAV: typeof CLIENT_NAV = [{key: 'admin', icon: 'gauge', href: '/admin'}];
+const STUDIO_HIDDEN = new Set<NavKey>(['projects', 'chat', 'preview', 'editor', 'versions', 'proposal']);
 const FOOT_NAV: typeof CLIENT_NAV = [{key: 'settings', icon: 'settings', href: '/settings'}];
 
 export const COLLAPSE_KEY_NAME = 'mudrik.platform.sidebar';
 
-export default function AppShell({active, children}: {active: NavKey; children: ReactNode}) {
+/** ``requires``: who may see the page. Without the right account the page shows a sign-in prompt
+ * instead (the API refuses the data anyway: this is only so nobody sees a broken page). */
+export default function AppShell({active, requires, children}: {active: NavKey; requires?: 'client' | 'studio' | 'mudrik'; children: ReactNode}) {
   const shellLang = usePlatformLang();
-  const {lang, dir, t, toggle} = shellLang;
+  const {lang, dir, t, a, toggle} = shellLang;
+  const {user, ready} = useUser();
+  const [here, setHere] = useState('/');  // read after mount, so server and browser render the same HTML
+  useEffect(() => { setHere(window.location.pathname + window.location.search); }, []);
+  const gate = !ready ? 'wait'
+    : requires && !user ? 'signin'
+    : requires === 'mudrik' && !isMudrik(user) ? 'mudrik'
+    : requires === 'studio' && !isStudio(user) ? 'studio'
+    : requires === 'client' && (isStudio(user) || isMudrik(user)) ? 'client' : null;
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
 
@@ -78,15 +91,25 @@ export default function AppShell({active, children}: {active: NavKey; children: 
           </button>
         </div>
         <nav className="mk-nav">
-          <ul>{CLIENT_NAV.map(item)}</ul>
-          <p className="mk-nav-group">{t.companyGroup}</p>
-          <ul>{STUDIO_NAV.map(item)}</ul>
+          <ul>{CLIENT_NAV.filter(n => !((isStudio(user) || isMudrik(user)) && STUDIO_HIDDEN.has(n.key))).map(item)}</ul>
+          {(!user || isStudio(user)) && <><p className="mk-nav-group">{t.companyGroup}</p><ul>{STUDIO_NAV.map(item)}</ul></>}
+          {isMudrik(user) && <><p className="mk-nav-group">{t.mudrikGroup}</p><ul>{MUDRIK_NAV.map(item)}</ul></>}
           <ul className="mk-nav-foot">{FOOT_NAV.map(item)}</ul>
         </nav>
-        <a className="mk-account" href="/login" title={t.accountNote}>
-          <span className="mk-avatar"><Icon name="user" size={18} /></span>
-          <span className="mk-account-text"><strong>{t.account}</strong><small>{t.accountNote}</small></span>
-        </a>
+        {user ? (
+          <div className="mk-account" title={user.email}>
+            <span className="mk-avatar"><Icon name="user" size={18} /></span>
+            <span className="mk-account-text"><strong><bdi>{user.name || user.email}</bdi></strong>
+              <small>{a.roles[user.role]}{user.studio ? <> · <bdi>{user.studio}</bdi></> : null}</small></span>
+            <button type="button" className="mk-icon-btn mk-icon-btn-sm mk-account-out" title={a.signOut} aria-label={a.signOut}
+              onClick={() => { signOut(); window.location.assign('/login'); }}><Icon name="close" size={16} /></button>
+          </div>
+        ) : (
+          <a className="mk-account" href={loginUrl(here)} title={a.signIn}>
+            <span className="mk-avatar"><Icon name="user" size={18} /></span>
+            <span className="mk-account-text"><strong>{a.signIn}</strong><small>{a.signUp}</small></span>
+          </a>
+        )}
         <button type="button" className="mk-collapse mk-hide-mobile" onClick={flip}
           aria-label={collapsed ? t.expand : t.collapse} aria-expanded={!collapsed} title={collapsed ? t.expand : t.collapse}>
           <Icon name="collapse" />
@@ -103,7 +126,26 @@ export default function AppShell({active, children}: {active: NavKey; children: 
             <Icon name="globe" size={16} />{t.toLang}
           </button>
         </header>
-        <div id="mk-main" className="mk-content"><ShellLangContext.Provider value={shellLang}>{children}</ShellLangContext.Provider></div>
+        <div id="mk-main" className="mk-content"><ShellLangContext.Provider value={shellLang}>
+          {gate === 'wait' ? <p className="mk-muted mk-page" role="status">…</p>
+            : gate ? (
+              <div className="mk-page mk-page-narrow">
+                <section className="mk-card mk-empty" data-gate={gate}>
+                  <span className="mk-feature-icon"><Icon name="user" size={24} /></span>
+                  <h2>{gate === 'signin' ? a.needSignIn : gate === 'studio' ? a.studioOnly : gate === 'mudrik' ? a.mudrikOnly : a.clientOnly}</h2>
+                  <p>{gate === 'signin' ? a.needSignInBody : gate === 'studio' ? a.studioOnlyBody : gate === 'mudrik' ? a.mudrikOnlyBody : a.clientOnlyBody}</p>
+                  <div className="mk-empty-actions">
+                    {gate === 'client' ? <a className="mk-btn mk-btn-primary mk-btn-sm" href={isMudrik(user) ? '/admin' : '/company'}>{isMudrik(user) ? t.nav.admin : a.goCompany}</a> : (
+                      <>
+                        <a className="mk-btn mk-btn-primary mk-btn-sm" href={loginUrl(here)}>{a.signIn}</a>
+                        {gate === 'signin' && requires === 'client' && <a className="mk-btn mk-btn-ghost mk-btn-sm" href={`/signup?next=${encodeURIComponent(here)}`}>{a.signUp}</a>}
+                      </>
+                    )}
+                  </div>
+                </section>
+              </div>
+            ) : children}
+        </ShellLangContext.Provider></div>
       </div>
     </div>
   );

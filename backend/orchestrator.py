@@ -21,6 +21,13 @@ from backend.services.patch import EDITABLE_PROPS, PatchRejected, apply_edit, ch
 from backend.state_machine import LOCKED, State
 
 
+def _catalog(repo, sid):
+    """The catalog of the studio this project is for (the API sets ``repo.catalog_for``); the sample
+    catalog in data/demo_company only when no studio is attached (unit tests)."""
+    provider = getattr(repo, 'catalog_for', None)
+    return provider(sid) if provider else load_catalog()
+
+
 def view(repo: Repository, sid: str, reply: str, route: str) -> MessageView:
     session = repo.get(sid)
     latest = session['versions'][-1] if session['versions'] else None
@@ -53,7 +60,7 @@ def _intake(repo, sid, message, llm_factory):
     rounds = [m for m in messages if m.get('route') in ('clarification', 'discovery')]
     history = [{'role': m['role'], 'text': m['text']} for m in messages
                if m['role'] == 'client' or m in rounds]
-    catalog = load_catalog()
+    catalog = _catalog(repo, sid)
     try:
         llm = llm_factory()
         try:
@@ -116,7 +123,7 @@ def apply_component_patch(repo: Repository, sid: str, component_id: str, patch: 
         raise VersionConflict(f"Expected version {expected_version} but latest is {latest['version']}")
     candidate = apply_edit(latest['spec'], patch, component_id)
     before = latest['spec'].model_dump(mode='json')
-    catalog = load_catalog()
+    catalog = _catalog(repo, sid)
     estimates = dict(before=estimate_scope(before, catalog), after=estimate_scope(candidate, catalog))
     if needs_impact(before, candidate, estimates['before'], estimates['after']):
         return repo.stage(sid, 'impact', candidate, build_impact(before, candidate, estimates), expected_version)
@@ -214,7 +221,7 @@ def _classify_and_route(repo, sid, message, llm_factory):
         repo.set_state(sid, State.DIAGNOSING)
         return reply('Which part of the prototype would you like to change?', 'diagnosis', DIAGNOSIS)
     before = repo.latest_spec(sid).model_dump(mode='json')
-    catalog = load_catalog()
+    catalog = _catalog(repo, sid)
     if route == 'answer':
         report = scope_report(before, catalog)
         est = report['estimate']
