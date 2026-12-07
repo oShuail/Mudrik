@@ -48,6 +48,7 @@ python data/real_estate/scripts/04_clean_moj.py      # sales_riyadh.parquet
 python data/real_estate/scripts/05_model_tables.py   # district_prices, rents, price_index, ppm2_today
 python data/real_estate/scripts/07_unit_sizes.py     # unit_sizes (R2.13)
 python data/real_estate/scripts/10_room_sizes.py     # room_sizes (RE-H1)
+python data/real_estate/scripts/11_brief_cost_lines.py   # brief_cost_lines (RE-H3)
 jupyter nbconvert --to notebook --execute --inplace data/real_estate/notebooks/01_eda_riyadh.ipynb
 cd data/real_estate && sha256sum -c raw_checksums.txt clean_checksums.txt   # every line should say OK
 ```
@@ -235,6 +236,7 @@ Issues:
 - Build times come from one commercial article and from contract announcements: `confidence: low`.
 - Building permit fee 3 SAR/m² was read from the rendered MOMAH fee regulation (table 1 item 1-1, page 9; Riyadh is category 1, page 21).
 - Two laws changed in 2025 (RETT, white land). The first-home RETT relief (SAR 1,000,000) comes from a ZATCA guide older than the new law: check it before quoting.
+- Under the design-office plan the needs brief uses only `building_permit_fee` (and its occupancy certificate note) and `design_supervision_fee` (set by the office). The rest are developer items; see card 12 for why each is left out.
 
 ### 11. `clean/room_sizes.csv`
 
@@ -262,6 +264,24 @@ Example row:
 ```
 bedroom, غرفة نوم, private, first, low_m2=12.7, typical_m2=16.4, high_m2=18.3, min_m2=6.5, min_width_m=2.1, n_plans=5, n_rooms=15
 ```
+
+### 12. `clean/brief_cost_lines.json`
+
+| | |
+|---|---|
+| One entry | one cost or fee line the needs brief shows, pointing to exactly one table row |
+| Source | `clean/build_costs.csv` (villa, standard and premium, Knight Frank 2026) and `clean/dev_assumptions.json` (`building_permit_fee`, `design_supervision_fee`) |
+| Lines | 4: construction cost (range × total built area), building permit fee (3 SAR/m² × total built area, annex and basement included), occupancy certificate (200 SAR), design fee (set by each office) |
+| Built by | `scripts/11_brief_cost_lines.py` (RE-H3): values copied from the tables, not typed |
+
+What the brief says on screen: "construction only, without land and without the design fee" (`_meta.screen_text_ar`).
+
+Issues:
+- **Design fee:** no published schedule. Each office enters its own method and rate (RE-O3); the interviews (RE-E1) ask per m² or % of build cost. No default until then.
+- **Economy finish:** no source, so the brief offers standard and premium only. The script fails if someone fills the economy row without adding it.
+- **Excluded on purpose** (`excluded_items`, with reasons): sale tax and its first-home relief, title transfer fee, white land fee, brokerage, marketing, Wafi off-plan items, developer financing, build times. They are for selling units, not for a family building its own home. The script fails if a new `dev_assumptions` item is neither used nor excluded.
+- The 2025 Knight Frank rows stay in `build_costs.csv`; `price_index.csv` can move a cost between years if needed.
+- The occupancy certificate fee is read from the note of `building_permit_fee`, not its own item.
 
 ## EDA
 
