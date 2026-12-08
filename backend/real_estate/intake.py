@@ -97,7 +97,8 @@ def extract(text: str) -> dict:
     m = re.search(r'(\d+(?:\.\d+)?)\s*(?:في|x|×|\*|by)\s*(\d+(?:\.\d+)?)', t, re.I)
     if m:
         d['frontage_m'], d['depth_m'] = float(m.group(1)), float(m.group(2))
-    m = re.search(r'(\d+(?:\.\d+)?)\s*(?:م²|م2|متر مربع|مترمربع|متر|m2|m²|sqm|square met)', t, re.I)
+    m = re.search(r'(\d+(?:\.\d+)?)\s*(?:م²|م2|متر مربع|مترمربع|متر|m2|m²|sqm|square met)', t, re.I) or \
+        re.search(r'(?<![\d.])(\d{3,5})\s*م(?![\w²])', t)       # "900م": a plot-sized number, so not a street width
     if m:
         d['area_m2'] = float(m.group(1))
     else:
@@ -149,7 +150,7 @@ def extract(text: str) -> dict:
     elif re.search(r'مجلس واحد|one majlis|single majlis', t, re.I):
         d['majlis'] = 'one'
     staff = []
-    if re.search(r'عامل[ةه]|خادم[ةه]|شغال[ةه]|maid|housekeeper', t, re.I):
+    if re.search(r'عامل[ةه]|خادم[ةه]|خدام[ةه]|شغال[ةه]|maid|housekeeper', t, re.I):
         staff.append('maid')
     if re.search(r'سائق|سواق|driver', t, re.I):
         staff.append('driver')

@@ -82,6 +82,9 @@ MULTI = [
  ('شيل غرفة السواق وبعدين خلها نجدي', ['remove', 'design']),
  ('add a bedroom and also make the kitchen 20 m2', ['add', 'resize']),
  ('غيّر مساحة الأرض إلى 1000 متر، 25 في 40', ['land']),
+ ('زيد غرفة نوم وحمام', ['add', 'add']),
+ ('شيل غرفة السواق وغرفة الضيوف', ['remove', 'remove']),
+ ('خل المطبخ 20 متر والمجلس 35', ['resize', 'resize']),
 ]
 
 
@@ -112,6 +115,11 @@ def test_several_requests_in_one_message(text, want):
 def test_a_misread_never_adds_what_the_client_refused():
     for text in ('ما نبي غرفة سواق', 'ما ابي حمام زيادة', 'بدون غرفة ضيوف', "we don't want a guest room"):
         assert edits.parse(text, SPEC, DATA, use_llm=False)['ops'][0]['op'] == 'remove', text
+
+
+def test_two_rooms_with_two_wishes_are_never_half_applied():
+    for text in ('make the kids rooms a bit smaller and give the master 50', 'وش رايك نخلي المجلس اكبر شوي والمقلط اصغر'):
+        assert edits.parse(text, SPEC, DATA, use_llm=False)['ops'] == [], text
 
 
 def test_the_part_it_could_not_read_is_reported():

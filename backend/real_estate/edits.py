@@ -56,7 +56,7 @@ CUSTOM = {  # rooms the size table has no row for: a Mudrik estimate, marked as 
 CUSTOM_SOURCE = 'Mudrik estimate (no row in room_sizes.csv); the office sets the final size'
 ALIASES = (  # how people name a room that is already in the brief
     (r'مجلس (?:ال)?(?:نساء|حريم)|women.s majlis', 'majlis_women'), (r'مجلس|majlis', 'majlis_men'),
-    (r'رئيسي|ماستر|master', 'master_suite'), (r'صال[ةه] (?:ال)?علوي|upper living', 'upper_living'),
+    (r'غرف(?:ة|ه) (?:ال)?نوم (?:ال)?رئيسي[ةه]?|master bed\w*|رئيسي|ماستر|master', 'master_suite'), (r'صال[ةه] (?:ال)?علوي|upper living', 'upper_living'),
     (r'صال[ةه]|living', 'family_living'), (r'مقلط|طعام|dining', 'dining_men'),
     (r'مطبخ تحضيري|prep kitchen', 'prep_kitchen'), (r'مطبخ|kitchen', 'kitchen'),
 )
@@ -66,10 +66,10 @@ FLOOR_WORDS = ((r'(?:ال)?[أا]رضي|ground|downstairs', 'ground'), (r'(?:ا�
 LAND_WORD = re.compile(r'[أا]رض(?!ي)|plot|\bland\b|شارع|street|زاوي|ركني|corner|' + W + r'(?:ال)?حي' + E +
                        r'|district|مساح[ةه]|\barea\b', re.I)
 UNIT = r'(?:م²|م2|متر مربع|متر|م\b|m2|m²|sqm|square met\w*|m\b)'
-ARRANGE = re.compile(r'جنب|قريب|بعيد|جه[ةه]|عند المدخل|مدخل مستقل|خصوصي|على الشارع|يطل|تطل|مطل|مفتوح|مغلق|مقفل|'
+ARRANGE = re.compile(W + r'(?:جنب|قريب|بعيد|جه[ةه]|عند المدخل|مدخل مستقل|خصوصي|على الشارع|يطل|تطل|مطل|مفتوح|مغلق|مقفل|'
                      r'نوافذ|شبابيك|إضاء[ةه]|اضاء[ةه]|سقف|near|next to|close to|away from|separate entrance|'
-                     r'fac(?:e|es|ing)|toward|privacy|open plan|open kitchen|closed kitchen|windows|ceiling', re.I)
-OUTDOOR = re.compile(r'مسبح|حوض سباح|حديق[ةه]|جلس[ةه] خارجي[ةه]|ملعب|شواء|مشب|pool|garden|yard|landscap|bbq|playground', re.I)
+                     r'fac(?:e|es|ing)|toward|privacy|open plan|open kitchen|closed kitchen|windows|ceiling)', re.I)
+OUTDOOR = re.compile(W + r'(?:مسبح|حوض سباح|حديق[ةه]|جلس[ةه] خارجي[ةه]|ملعب|شواء|مشب|pool|garden|yard|landscap|bbq|playground)', re.I)
 DESIGN_AR = {'modern': 'حديث', 'najdi': 'نجدي', 'classic': 'كلاسيك'}
 VAGUE = re.compile(r'مو حاس|مو حاسة|ما حسيت|مو عاجب|ما عجبني|مو مريح|ضيق|ناقص شي|احس فيه شي|أحسه|احسه|'
                    r'something (?:is |feels )?off|not right|doesn.t feel|feels small|too small|cramped|not homely|'
@@ -134,6 +134,18 @@ def _room_is_definite(t: str, key: str) -> bool:
                 or ' ال' in m.group(0) or re.match(r'\s*ال', after))
 
 
+def rooms_named(t: str) -> set[str]:
+    """The distinct rooms a message mentions ("غرفة النوم الرئيسية" is one mention, the master)."""
+    found = []
+    for pat, key in [(p, k) for p, k, _ in ROOMS] + list(ALIASES):
+        found += [(m.start(), m.end(), key) for m in re.finditer(pat, t, re.I)]
+    kept = []
+    for a, b, key in sorted(found, key=lambda x: x[0] - x[1]):     # longest mention first
+        if all(b <= x or a >= y for x, y, _ in kept):
+            kept.append((a, b, key))
+    return {k for _, _, k in kept}
+
+
 def _bare(word: str) -> str:
     return re.sub(r'^(?:ال|لل|بال|وال|the )', '', word.lower())
 
@@ -188,7 +200,7 @@ def _land_edit(t: str, spec: BriefSpec) -> dict | None:
     land = spec.land
     area, fr, dp = d.get('area_m2'), d.get('frontage_m'), d.get('depth_m')
     widths = d.get('street_widths') or []
-    if not area and not (fr and dp) and re.search(r'مساح|\barea\b|\bsize\b', t, re.I):
+    if not area and not (fr and dp) and re.search(r'مساح|\barea\b|\bsize\b|[أا]رض|plot|\bland\b', t, re.I):
         m = re.search(r'(?<![\d.])(\d{3,5})(?![\d.])', t)   # "المساحة 750": a plot-sized number with no unit
         if m and 100 <= float(m.group(1)) <= 20000:
             area = float(m.group(1))
@@ -317,9 +329,39 @@ def parse(text: str, spec: BriefSpec, data: Data, use_llm: bool = True) -> dict:
             if missed:
                 out['skipped'] = missed
             return out
+    if len(rooms_named(t)) > 1 and not ARRANGE.search(t) and not re.match(r'(?:سم|سمي|غير اسم|بدل اسم|rename)\b', t, re.I):
+        # two rooms, maybe two wishes ("زيد غرفة نوم وحمام", "the kids' rooms smaller, the master 50"): read each
+        # room's part with the verb carried over; if any part is unclear, the LLM reads the whole message, and
+        # without one the client is asked again. Never apply half of what they asked.
+        both = _by_room(t, spec, data, lang)
+        if both:
+            return both
+        return (llm_parse(text, spec, data) if use_llm else None) or \
+            {'label': 'unknown', 'ops': [], 'summary_ar': '', 'summary_en': ''}
     if whole['label'] != 'unknown' or not use_llm:
         return whole
     return llm_parse(text, spec, data) or whole
+
+
+def _by_room(t: str, spec: BriefSpec, data: Data, lang: str) -> dict | None:
+    pieces = [p.strip() for p in re.split(r'\s+و(?=\S)|\s*[،,]\s*|\s+and\s+', t) if p.strip()]
+    if len(pieces) < 2:
+        return None
+    ops, verb = [], ''
+    pats = [p for p, _, _ in ROOMS] + [p for p, _ in ALIASES]
+    for piece in pieces:
+        first = min((m.start() for p in pats for m in [re.search(p, piece, re.I)] if m), default=None)
+        if first is None:
+            return None
+        if first == 0 or re.match(r'(?:ال|the\s)', piece[:first + 3], re.I) and not piece[:first].strip():
+            piece = f'{verb} {piece}'.strip()          # "زيد غرفة نوم وحمام": "حمام" takes "زيد"
+        else:
+            verb = piece[:first].strip()
+        r = _rules(piece, piece, spec, data, lang)
+        if not r['ops']:
+            return None
+        ops += r['ops']
+    return _summarize({'label': _label_of(ops), 'ops': ops}, spec, data)
 
 
 def _label_of(ops: list[dict]) -> str:
@@ -439,6 +481,9 @@ def _rules(t: str, text: str, spec: BriefSpec, data: Data, lang: str) -> dict:
     if hit:
         sp = hit[1]
         amount = _amount(t)
+        nums = re.findall(r'(?<![\d.])\d+(?:\.\d+)?(?![\d.])', t)
+        if amount is None and len(nums) == 1 and 4 <= float(nums[0]) <= 200:
+            amount = float(nums[0])         # "المجلس 35": a room and one number is its size
         r = data.rooms.get(sp.room)
         floor_min = (r.min_m2 if r and r.min_m2 else 2)
         if amount:
