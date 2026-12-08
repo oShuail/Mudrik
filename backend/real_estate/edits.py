@@ -298,6 +298,9 @@ def clean(text: str) -> str:
     return re.sub(r'\s+', ' ', t).strip()
 
 
+FILLER = re.compile(r'(?:و?(?:بس|شكرا|شكرًا|مشكور|يعطيك العافي[ةه]|لو سمحت|الله يعافيك|تكفى|please|thanks|thank you|that.s it)\W*)+', re.I)
+
+
 def split_parts(t: str) -> list[str]:
     """One message, several requests: "زيد غرفة نوم، وخل المجلس 40 متر"."""
     parts = re.split(r'\s*(?:\n|؛|;|،\s*و|,\s*and|\.\s+|،\s*(?=(?:' + ADD + r'|' + REMOVE + r'|خل|خلي|كبر|صغر|غير|نزل|طلع|سم))'
@@ -318,8 +321,9 @@ def parse(text: str, spec: BriefSpec, data: Data, use_llm: bool = True) -> dict:
     if len(parts) > 1:
         read = [(p, _rules(p, p, spec, data, lang)) for p in parts]
         known = [r for _, r in read if r['ops']]
-        missed = [p for p, r in read if not r['ops'] and r.get('options') is None]
-        if len(known) >= 2 or (known and not whole['ops']):
+        missed = [p for p, r in read if not r['ops'] and r.get('options') is None and not FILLER.fullmatch(p)]
+        same = known and [op for r in known for op in r['ops']] == whole['ops']
+        if len(known) >= 2 or (known and not whole['ops']) or (same and missed):
             if missed and use_llm:
                 ai = llm_parse(text, spec, data)
                 if ai:

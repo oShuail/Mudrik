@@ -383,3 +383,13 @@ def test_the_client_changes_the_plot_in_the_chat_after_the_first_brief():
     assert land['area_m2'] == 800 and abs(land['frontage_m'] * land['depth_m'] - 800) < 40
     b = say(sid, 'زيد غرفة نوم', b['version'])                          # other edits still route as before
     assert b['pending'] and 'land' not in json.dumps(b['pending'].get('card', {}).get('summary_en', ''))
+
+
+def test_the_chat_names_what_it_did_not_understand_and_answers_questions():
+    sid = new_brief()
+    b = say(sid, GOLD[0]['message'])
+    b = say(sid, 'خله نجدي، وشي غريب ما له معنى', b['version'])
+    texts = [m['text'] for m in b['messages'] if m['role'] == 'assistant'][-2:]
+    assert texts[0].startswith('تم: التصميم: نجدي') and '«شي غريب ما له معنى»' in texts[1]
+    b = say(sid, 'كم سعر الحديد؟', b['version'])
+    assert 'المكتب' in b['messages'][-1]['text'] and b['messages'][-1]['role'] == 'assistant'
