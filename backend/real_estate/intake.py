@@ -104,7 +104,7 @@ def extract(text: str) -> dict:
         m = re.search(r'(?:أرض|ارض|plot|land)\w*\s*(?:مساحتها|مساحته|of|is)?\s*(\d{3,5})(?!\s*(?:في|x|×))', t, re.I)
         if m:
             d['area_m2'] = float(m.group(1))
-    widths = [float(x) for x in re.findall(r'(?:شارع|street|road)\s*(?:عرضه|عرض|بعرض|width)?\s*(\d+(?:\.\d+)?)', t, re.I)]
+    widths = [float(x) for x in re.findall(r'(?:شارع|street|road)\s*(?:عرضه|عرض|بعرض|width|is|of)?\s*(\d+(?:\.\d+)?)', t, re.I)]
     widths += [float(x) for x in re.findall(r'(\d+(?:\.\d+)?)\s*(?:m|م)?\s*(?:wide )?street', t, re.I)]
     two = re.search(r'(?:شارعين|شوارع|streets|roads)\s*(?:of|عرض|بعرض)?\s*(\d+(?:\.\d+)?)\s*(?:m|م)?\s*(?:و|and|&|,|،)\s*(\d+(?:\.\d+)?)', t, re.I)
     if two:
