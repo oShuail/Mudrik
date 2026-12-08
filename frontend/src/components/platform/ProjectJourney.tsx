@@ -9,14 +9,14 @@ const STAGE: Record<string, number> = {
   ready: 4, submitted: 5, in_review: 5, approved: 6,
 };
 
-export default function ProjectJourney({state}: {state: string}) {
+export default function ProjectJourney({state, compact = false}: {state: string; compact?: boolean}) {
   const {t, f} = useShellLang();
   const closed = state === 'declined' || state === 'withdrawn';
   const at = STAGE[state] ?? 0;
   return (
-    <section className="mk-card mk-track" aria-label={f.journey.title}>
+    <section className={`mk-card mk-track${compact ? ' mk-track-compact' : ''}`} aria-label={f.journey.title}>
       <div className="mk-track-head">
-        <h2 className="mk-card-title">{f.journey.title}</h2>
+        <h2 className={compact ? 'mk-sr' : 'mk-card-title'}>{f.journey.title}</h2>
         {closed && <span className="mk-badge mk-badge-closed">{f.journey.closed}</span>}
       </div>
       <ol>

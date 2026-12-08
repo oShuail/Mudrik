@@ -9,7 +9,7 @@ await scenario('landing and platform shell', 9339, async (b, expect) => {
   expect(await b.evaluate(`document.documentElement.dir`) === 'rtl', 'Arabic page is RTL');
   expect(await b.evaluate(`[...document.querySelectorAll('.mk-hero-cta a')].some(a => a.getAttribute('href') === '/workspace')`), 'start CTA opens the workspace');
   const bg = await b.evaluate(`getComputedStyle(document.querySelector('.mk')).getPropertyValue('--mk-bg').trim()`);
-  expect(bg.toUpperCase() === '#0A1228', 'platform background token is #0A1228');
+  expect(bg.toUpperCase() === '#E8DFD0', 'platform background token is #E8DFD0 (linen)');
   await b.click('.mk-landing-actions .mk-chip'); await sleep(300);
   expect(await b.evaluate(`document.documentElement.dir === 'ltr' && document.querySelector('.mk-hero h1').textContent.startsWith('Turn your idea')`), 'English toggle switches to LTR');
   await b.goto(BASE + '/workspace');
@@ -25,6 +25,6 @@ await scenario('landing and platform shell', 9339, async (b, expect) => {
   const frame = `document.querySelector('iframe.phone').contentDocument`;
   await b.waitFor(`${frame}?.querySelector('.p-root')`);
   const protoBg = await b.evaluate(`getComputedStyle(${frame}.querySelector('.p-root')).backgroundColor`);
-  expect(protoBg !== 'rgb(10, 18, 40)', `prototype keeps its own background (${protoBg})`);
+  expect(protoBg !== 'rgb(232, 223, 208)', `prototype keeps its own background (${protoBg})`);
   expect(await b.evaluate(`!${frame}.querySelector('.mk')`), 'no platform styles inside the prototype');
 });

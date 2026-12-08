@@ -17,6 +17,7 @@ import {
 } from '../../lib/brief';
 import {useBriefText} from '../../lib/briefText';
 import {openProject} from '../../lib/projects';
+import {useShellLang} from '../../lib/usePlatformLang';
 
 const errorText = (e: unknown) => (e instanceof ApiError ? e.detail : e instanceof Error ? e.message : String(e));
 
@@ -39,6 +40,8 @@ function Thumb({briefId, uid, name, onRemove, removable}: {briefId: string; uid:
 
 function Brief() {
   const {b, lang} = useBriefText();
+  const shell = useShellLang();
+  const [panel, setPanel] = useState<'house' | 'chat'>('house');  // phones: one panel at a time (layout only)
   const [id, setId] = useState<string | null>(null);
   const [view, setView] = useState<BriefView | null>(null);
   const [failure, setFailure] = useState('');
@@ -90,7 +93,13 @@ function Brief() {
         view.spec ? <a className="mk-btn mk-btn-ghost mk-btn-sm" href={`/brief/print?id=${encodeURIComponent(view.id)}`} target="_blank" rel="noreferrer" data-action="print"><Icon name="doc" size={16} />{b.print}</a> : null
       } />
       {failure && <p className="mk-card mk-error" role="alert">{failure}</p>}
-      <div className="mk-brief-grid">
+      {view.spec && (
+        <div className="mk-segment mk-view-switch" role="group" aria-label={b.pageTitle}>
+          <button type="button" aria-pressed={panel === 'house'} onClick={() => setPanel('house')}><Icon name="building" size={16} /><span>{b.preview}</span></button>
+          <button type="button" aria-pressed={panel === 'chat'} onClick={() => setPanel('chat')}><Icon name="chat" size={16} /><span>{shell.t.nav.chat}</span></button>
+        </div>
+      )}
+      <div className="mk-brief-grid" data-view={view.spec ? panel : 'chat'}>
         <section className="mk-brief-side">
           <div className="mk-card mk-ws-chat">
             {view.messages.length === 0 && (

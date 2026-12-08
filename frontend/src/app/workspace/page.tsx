@@ -6,6 +6,8 @@ import ImpactCard from '../../components/ImpactCard';
 import StyleCard from '../../components/StyleCard';
 import ReferenceUpload from '../../components/ReferenceUpload';
 import EditPanel from '../../components/EditPanel';
+import ProjectJourney from '../../components/platform/ProjectJourney';
+import ProjectSummary from '../../components/platform/ProjectSummary';
 import Icon from '../../components/platform/Icon';
 import {Dots} from '../../components/platform/Loading';
 import {PageHeader, StateBadge, appName} from '../../components/platform/PageParts';
@@ -42,6 +44,7 @@ export default function Workspace() {
   const [log, setLog] = useState<Line[]>([]);
   const [busy, setBusy] = useState(false);
   const [chat, setChat] = useState('');
+  const [view, setView] = useState<'app' | 'chat'>('app');  // phones: one panel at a time (layout only)
   const say = useCallback((text: string) => setNote({text}), []);
 
   // A look waiting for the client's OK (a picked direction or reference screenshots) is drawn on the phone
@@ -166,7 +169,14 @@ export default function Workspace() {
           )}
         </>
       } />
-      <div className="mk-ws-grid">
+      {session && <ProjectJourney state={session.state} compact />}
+      {spec && (
+        <div className="mk-segment mk-view-switch" role="group" aria-label={w.tools}>
+          <button type="button" aria-pressed={view === 'app'} onClick={() => setView('app')}><Icon name="phone" size={16} /><span>{w.prototype}</span></button>
+          <button type="button" aria-pressed={view === 'chat'} onClick={() => setView('chat')}><Icon name="chat" size={16} /><span>{t.nav.chat}</span></button>
+        </div>
+      )}
+      <div className="mk-ws-grid" data-view={spec ? view : 'chat'}>
         <section className="mk-ws-side">
           <div className="mk-card mk-ws-chat">
             {session ? (
@@ -263,6 +273,11 @@ export default function Workspace() {
             </nav>
           )}
         </section>
+        {session && spec && (
+          <aside className="mk-ws-summary" aria-label={f.proposal.summary}>
+            <ProjectSummary sessionId={session.id} spec={spec} version={version} />
+          </aside>
+        )}
       </div>
     </main>
   );

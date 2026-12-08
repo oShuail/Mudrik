@@ -445,8 +445,6 @@ function Company() {
         </section>
       )}
 
-      {profile && <ClientLink slug={profile.slug} accepted={profile.status === 'approved'} />}
-
       <ul className="mk-stats mk-no-print">
         {stats.map(([icon, label, n]) => (
           <li key={label} className="mk-card mk-stat">
@@ -486,6 +484,8 @@ function Company() {
           ? <OfficeReview id={selected} onChanged={load} />
           : <Review id={selected} onChanged={load} />) : rows.length > 0 && <p className="mk-muted mk-no-print">{c.pick}</p>}
       </section>
+
+      {profile && <ClientLink slug={profile.slug} accepted={profile.status === 'approved'} />}
 
       {profile && <ContextEditor value={profile.context} editable={profile.role === 'admin'}
         onSave={async v => { await saveContext(v); loadProfile(); }} />}
