@@ -36,10 +36,11 @@ export interface PrototypeProps {
   editMode?: boolean;
   selectedId?: string | null;
   onSelect?: (componentId: string) => void;
-
+  /** the parent page asks to show a screen (``n`` changes on every ask) */
+  goto?: {screen: string; n: number};
 }
 
-export default function Prototype({spec, editMode = false, selectedId = null, onSelect = () => {}}: PrototypeProps) {
+export default function Prototype({spec, editMode = false, selectedId = null, onSelect = () => {}, goto}: PrototypeProps) {
   const initial = spec.navigation.initial_screen_id ?? spec.screens[0]?.id ?? '';
   const [screenId, setScreenId] = useState(initial);
   const [history, setHistory] = useState<string[]>([]);
@@ -54,6 +55,10 @@ export default function Prototype({spec, editMode = false, selectedId = null, on
   useEffect(() => {
     if (!spec.screens.some(s => s.id === screenId)) { setScreenId(initial); setHistory([]); }
   }, [spec, screenId, initial]);
+
+  useEffect(() => {
+    if (goto && spec.screens.some(s => s.id === goto.screen)) { setScreenId(goto.screen); setHistory([]); }
+  }, [goto?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!toast) return;

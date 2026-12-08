@@ -6,13 +6,14 @@ import ImpactCard from '../../components/ImpactCard';
 import StyleCard from '../../components/StyleCard';
 import ReferenceUpload from '../../components/ReferenceUpload';
 import EditPanel from '../../components/EditPanel';
-import ProjectGuide from '../../components/platform/ProjectGuide';
+import StageBar from '../../components/stage/StageBar';
+import {AiLine, Ask, Chips, Composer, Dock, Drawer, Estimate, Option} from '../../components/stage/Stage';
+import {STAGE_TEXT} from '../../lib/stageText';
 import {LoadingBlock} from '../../components/platform/Loading';
 import {GUIDE_TEXT} from '../../lib/guideText';
-import ProjectSummary from '../../components/platform/ProjectSummary';
 import Icon from '../../components/platform/Icon';
 import {Dots} from '../../components/platform/Loading';
-import {PageHeader, appName} from '../../components/platform/PageParts';
+import {appName} from '../../components/platform/PageParts';
 import {createIntakeSession, getMessages, getSession, listStudios, sendMessage, type LookDirection, type SessionView, type Studio,
   type ThemeDetails} from '../../lib/api';
 import {BRIEF_PAGE, startBrief} from '../../lib/brief';
@@ -46,7 +47,9 @@ export default function Workspace() {
   const [log, setLog] = useState<Line[]>([]);
   const [busy, setBusy] = useState(false);
   const [chat, setChat] = useState('');
-  const [view, setView] = useState<'app' | 'chat'>('app');
+  const [drawer, setDrawer] = useState(false);
+  const [goto, setGoto] = useState<{screen: string; n: number} | undefined>(undefined);
+  const st = STAGE_TEXT[lang];
   const [restoring, setRestoring] = useState(true);  // reopening the current project: show nothing yet
   const g = GUIDE_TEXT[lang];  // phones: one panel at a time (layout only)
   const say = useCallback((text: string) => setNote({text}), []);
@@ -57,9 +60,9 @@ export default function Workspace() {
     ? {...spec, theme: {...spec.theme, ...pending.details.theme}} : spec;
   const pushSpec = useCallback(() => {
     if (!preview || !frame.current?.contentWindow) return;
-    const msg: ToPreview = {type: 'mudrik:spec', spec: preview, editMode, selectedId};
+    const msg: ToPreview = {type: 'mudrik:spec', spec: preview, editMode, selectedId, goto};
     frame.current.contentWindow.postMessage(msg, window.location.origin);
-  }, [preview, editMode, selectedId]);
+  }, [preview, editMode, selectedId, goto]);
 
   useEffect(() => { pushSpec(); }, [pushSpec]);
   useEffect(() => {
@@ -86,8 +89,11 @@ export default function Workspace() {
   useEffect(() => {
     listStudios().then(list => {
       setAllStudios(list);
-      const saved = list.find(x => x.slug === window.localStorage.getItem(PICKED_STUDIO));
-      if (saved) { setSector(saved.sector === 'real_estate' ? 'real_estate' : 'app_maker'); setPicked(saved.slug); }
+      const kind = new URLSearchParams(window.location.search).get('kind');  // from the projects page tiles
+      const want = kind === 'villa' ? 'real_estate' : kind === 'app' ? 'app_maker' : null;
+      const saved = list.find(x => x.slug === window.localStorage.getItem(PICKED_STUDIO) && (!want || (x.sector ?? 'app_maker') === want));
+      if (want && !saved) { const same = list.filter(x => (x.sector ?? 'app_maker') === want); setSector(want); setPicked(same.length === 1 ? same[0].slug : ''); }
+      else if (saved) { setSector(saved.sector === 'real_estate' ? 'real_estate' : 'app_maker'); setPicked(saved.slug); }
       else { const apps = list.filter(x => (x.sector ?? 'app_maker') === 'app_maker'); setPicked(apps.length === 1 ? apps[0].slug : ''); }
     }).catch(() => setAllStudios([]));
   }, []);
@@ -148,49 +154,80 @@ export default function Workspace() {
 
   const name = appName(spec);
   const newProject = () => { closeProject(); window.location.assign('/workspace'); };
-  if (restoring && !session) return <main className="mk-page mk-ws"><LoadingBlock lines={4} block={320} /></main>;
+  const last = lastBot >= 0 ? log[lastBot] : null;
+  const jump = (screen: string) => setGoto(g => ({screen, n: (g?.n ?? 0) + 1}));
+
+  const choices = (line: Line | null, big = false) => line && canChat && !!line.choices?.length ? (
+    <div className={big ? 'mk-stage-options' : 'mk-chips mk-ws-choices'} role="group">
+      {line.choices.map(c => {
+        const look = line.directions?.find(d => d.title_ar === c || d.title_en === c);
+        const swatch = look?.theme.primary && <span className="mk-swatch" aria-hidden="true"
+          style={{background: `linear-gradient(135deg, ${look.theme.primary} 55%, ${look.theme.background ?? look.theme.primary} 55%)`}} />;
+        return big ? (
+          <Option key={c} title={<bdi>{c}</bdi>} busy={busy} onClick={() => void send(c)} data-action="choice" data-style={look?.style_id} />
+        ) : (
+          <button key={c} type="button" className="mk-chip" data-action="choice" data-style={look?.style_id} disabled={busy} onClick={() => void send(c)}>
+            {swatch}<bdi>{c}</bdi>
+          </button>
+        );
+      })}
+    </div>
+  ) : null;
+
+  const logList = (
+    <ol className="mk-ws-log" aria-live="polite">
+      {log.map((line, i) => (
+        <li key={i} data-who={line.who} data-route={line.route}>
+          <small>{line.who === 'you' ? w.you : w.assistant}</small>
+          {line.route && w.routes[line.route] && <span className="mk-badge">{w.routes[line.route]}</span>}
+          <p dir="auto">{line.text}</p>
+          {i === lastBot && choices(line)}
+        </li>
+      ))}
+      {busy && log[log.length - 1]?.who === 'you' && <li data-who="bot" className="mk-typing"><small>{w.assistant}</small><Dots label={w.thinking} /></li>}
+      <div ref={logEnd} />
+    </ol>
+  );
+
+  if (restoring && !session) return <main className="mk-stage-page"><LoadingBlock lines={4} block={320} /></main>;
   if (!session) {
     return (
-      <main className="mk-page mk-ws mk-start">
-        <PageHeader title={g.start.newProject} />
-        <div className="mk-wizard">
-          <section className="mk-wizard-step" data-section="sector-switch" aria-label={rb.sectorHint}>
-            <h2><span className="mk-wizard-n">1</span>{g.start.title}</h2>
-            <div className="mk-kind-grid">
+      <main className="mk-stage-page mk-stage-start">
+        <StageBar name={st.start.kicker} />
+        <div className="mk-stage-start-grid">
+          <section className="mk-stage-ask" data-section="sector-switch" aria-label={rb.sectorHint}>
+            <span className="mk-stage-kicker">{st.start.kicker}</span>
+            <h1 className="mk-stage-ask-title">{st.start.what}</h1>
+            <div className="mk-stage-kinds">
               {(['app_maker', 'real_estate'] as const).map(k => (
-                <button key={k} type="button" className="mk-kind" data-sector={k} aria-pressed={sector === k} onClick={() => switchSector(k)}>
-                  <span className="mk-kind-icon"><Icon name={k === 'real_estate' ? 'building' : 'phone'} size={28} /></span>
-                  <strong>{g.start.kinds[k].name}</strong>
-                  <small>{g.start.kinds[k].body}</small>
-                  <span className="mk-kind-check" aria-hidden="true"><Icon name="check" size={14} /></span>
+                <button key={k} type="button" className="mk-kind mk-stage-kind" data-sector={k} aria-pressed={sector === k} onClick={() => switchSector(k)}>
+                  <span className="mk-kind-icon"><Icon name={k === 'real_estate' ? 'building' : 'phone'} size={26} /></span>
+                  <span><strong>{g.start.kinds[k].name}</strong><small>{g.start.kinds[k].body}</small></span>
+                  <span className="mk-stage-option-check" aria-hidden="true"><Icon name="check" size={18} /></span>
                 </button>
               ))}
             </div>
           </section>
-          <section className="mk-wizard-step">
-            <h2><span className="mk-wizard-n">2</span>{g.start.pick(sector)}</h2>
+          <section className="mk-stage-ask">
+            <h2 className="mk-stage-ask-sub">{st.start.who}</h2>
             {studios === null ? <LoadingBlock lines={2} /> : !studios.length ? <p className="mk-muted">{g.start.none}</p> : (
-              <div className="mk-studio-grid" role="radiogroup" data-action="studio" aria-label={g.start.pick(sector)}>
+              <div className="mk-studio-grid mk-stage-studios" role="radiogroup" data-action="studio" aria-label={g.start.pick(sector)}>
                 {studios.map(x => (
                   <button key={x.slug} type="button" role="radio" aria-checked={picked === x.slug} data-studio={x.slug}
                     className="mk-studio-card" disabled={busy} onClick={() => pick(x.slug)}>
                     <span className="mk-studio-mark" aria-hidden="true">{x.name.trim().slice(0, 1)}</span>
                     <span className="mk-studio-text"><strong><bdi>{x.name}</bdi></strong>{x.summary && <small><bdi>{x.summary}</bdi></small>}</span>
-                    <span className="mk-kind-check" aria-hidden="true"><Icon name="check" size={14} /></span>
+                    <span className="mk-stage-option-check" aria-hidden="true"><Icon name="check" size={18} /></span>
                   </button>
                 ))}
               </div>
             )}
-          </section>
-          <section className="mk-wizard-step mk-wizard-go">
-            <h2><span className="mk-wizard-n">3</span>{g.start.go(sector)}</h2>
-            <ol className="mk-how">{g.start.how.map((h, i) => <li key={h}><span>{i + 1}</span>{h}</li>)}</ol>
             {sector === 'real_estate' ? (
-              <button type="button" className="mk-btn mk-btn-primary" data-action="new-brief" disabled={busy || !picked}
-                title={picked ? undefined : a.pickFirst} onClick={() => void startVilla()}>{g.start.go(sector)}<Icon name="arrow" size={18} /></button>
+              <button type="button" className="mk-stage-cta mk-stage-cta-wide" data-action="new-brief" disabled={busy || !picked}
+                title={picked ? undefined : a.pickFirst} onClick={() => void startVilla()}>{st.start.go}<Icon name="arrow" size={19} /></button>
             ) : (
-              <button type="button" className="mk-btn mk-btn-primary" data-action="new-chat" disabled={busy || !picked}
-                title={picked ? undefined : a.pickFirst} onClick={() => begin(() => createIntakeSession(picked), w.started)}>{g.start.go(sector)}<Icon name="arrow" size={18} /></button>
+              <button type="button" className="mk-stage-cta mk-stage-cta-wide" data-action="new-chat" disabled={busy || !picked}
+                title={picked ? undefined : a.pickFirst} onClick={() => begin(() => createIntakeSession(picked), w.started)}>{st.start.go}<Icon name="arrow" size={19} /></button>
             )}
             {!picked && <p className="mk-note"><Icon name="building" size={14} />{a.pickFirst}</p>}
             {note.text && <p role="status" className="mk-ws-note">{note.text}</p>}
@@ -199,119 +236,119 @@ export default function Workspace() {
       </main>
     );
   }
-  return (
-    <main className="mk-page mk-ws">
-      <PageHeader title={name || t.nav.chat} subtitle={session.studio ? session.studio.name : undefined} actions={
-        <button type="button" className="mk-btn mk-btn-ghost mk-btn-sm" data-action="new-project" onClick={newProject}><Icon name="plus" size={18} />{g.start.newProject}</button>
-      } />
-      <ProjectGuide sector="app_maker" state={session.state}
-        href={session.state === 'declined' ? undefined : '/proposal'} onAction={session.state === 'declined' ? newProject : undefined} />
-      {spec && (
-        <div className="mk-segment mk-view-switch" role="group" aria-label={w.tools}>
-          <button type="button" aria-pressed={view === 'app'} onClick={() => setView('app')}><Icon name="phone" size={16} /><span>{w.prototype}</span></button>
-          <button type="button" aria-pressed={view === 'chat'} onClick={() => setView('chat')}><Icon name="chat" size={16} /><span>{t.nav.chat}</span></button>
+
+  const company = session.studio?.name ?? null;
+  const asking = !!last && canChat && !!last.choices?.length && !spec;
+  const drawerToggle = (
+    <button type="button" className="mk-stage-tool" data-action="open-chat" aria-expanded={drawer} onClick={() => setDrawer(d => !d)}>
+      <Icon name="chat" size={17} /><span>{st.chat}</span></button>
+  );
+  const drawerEl = (
+    <Drawer open={drawer} onClose={() => setDrawer(false)} title={st.chat}>
+      <div className="mk-ws-meta">
+        <span className="mk-avatar"><Icon name="spark" size={18} /></span>
+        <div><strong>{name || f.workspace.session}</strong><small className="mk-muted">{company ? <bdi>{company}</bdi> : <bdi>{session.id.slice(0, 8)}</bdi>}</small></div>
+        <span className="mk-spacer" />
+        {version !== null && <span className="mk-badge"><bdi>v{version}</bdi></span>}
+      </div>
+      {logList}
+      <button type="button" className="mk-stage-chip" onClick={newProject} data-action="new-project"><Icon name="plus" size={15} />{g.start.newProject}</button>
+    </Drawer>
+  );
+
+  // ---- before the first version: the idea, then one question per screen ------------------------------
+  if (!spec) {
+    const D = st.describe.app;
+    return (
+      <main className="mk-stage-page mk-ws" data-mode="ask">
+        <StageBar name={name || D.kicker} company={company} sector="app_maker" state={session.state} actions={drawerToggle} />
+        <div className="mk-stage-ask-grid">
+          {asking ? (
+            <Ask kicker={w.routes.clarification} title={last!.text} foot={st.question.appAfter}>
+              {choices(last, true)}
+              <Composer value={chat} onChange={setChat} onSend={() => void send()} placeholder={st.question.orType} busy={busy} action="send-chat" />
+            </Ask>
+          ) : (
+            <Ask kicker={D.kicker} title={D.title} body={D.body}>
+              {last && last.text !== w.started && <AiLine text={last.text} />}
+              {busy && <AiLine busy />}
+              {canChat && <>
+                <Composer value={chat} onChange={setChat} onSend={() => void send()} placeholder={w.placeholder} busy={busy} action="send-chat" />
+                <div className="mk-stage-examples">{D.examples.map(x => (
+                  <button key={x} type="button" className="mk-stage-chip" onClick={() => setChat(x)}><bdi>{x}</bdi></button>))}</div>
+              </>}
+            </Ask>
+          )}
+          <div className="mk-stage-ghost" aria-hidden="true"><div className="mk-stage-ghost-phone">{busy ? <span className="mk-stage-dots"><i /><i /><i /></span> : <Icon name="phone" size={40} />}</div></div>
         </div>
-      )}
-      <div className="mk-ws-grid" data-view={spec ? view : 'chat'}>
-        <section className="mk-ws-side">
-          <div className="mk-card mk-ws-chat">
-            {session ? (
-              <div className="mk-ws-meta">
-                <span className="mk-avatar"><Icon name="spark" size={18} /></span>
-                <div>
-                  <strong>{name || f.workspace.session}</strong>
-                  <small className="mk-muted">{session.studio ? <bdi>{session.studio.name}</bdi> : <bdi>{session.id.slice(0, 8)}</bdi>}</small>
-                </div>
-                <span className="mk-spacer" />
-                {version !== null && <span className="mk-badge"><bdi>v{version}</bdi></span>}
-              </div>
-            ) : (
-              <div className="mk-ws-welcome">
-                <span className="mk-feature-icon"><Icon name="chat" size={24} /></span>
-                <h2>{w.welcomeTitle}</h2>
-                <p className="mk-muted">{w.welcomeBody}</p>
-                {!picked && <p className="mk-note"><Icon name="building" size={14} />{a.pickFirst}</p>}
-              </div>
-            )}
-            {log.length > 0 && (
-              <ol className="mk-ws-log" aria-live="polite">
-                {log.map((line, i) => (
-                  <li key={i} data-who={line.who} data-route={line.route}>
-                    <small>{line.who === 'you' ? w.you : w.assistant}</small>
-                    {line.route && w.routes[line.route] && <span className="mk-badge">{w.routes[line.route]}</span>}
-                    <p dir="auto">{line.text}</p>
-                    {i === lastBot && canChat && !!line.choices?.length && (
-                      <div className="mk-chips mk-ws-choices" role="group">
-                        {line.choices.map(c => {
-                          const look = line.directions?.find(d => d.title_ar === c || d.title_en === c);
-                          return (
-                            <button key={c} type="button" className="mk-chip" data-action="choice" data-style={look?.style_id} disabled={busy}
-                              onClick={() => void send(c)}>
-                              {look?.theme.primary && <span className="mk-swatch" aria-hidden="true"
-                                style={{background: `linear-gradient(135deg, ${look.theme.primary} 55%, ${look.theme.background ?? look.theme.primary} 55%)`}} />}
-                              <bdi>{c}</bdi>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </li>
-                ))}
-                {busy && log[log.length - 1]?.who === 'you' && (
-                  <li data-who="bot" className="mk-typing"><small>{w.assistant}</small><Dots label={w.thinking} /></li>
-                )}
-                <div ref={logEnd} />
-              </ol>
-            )}
-            {session && !canChat && !pending && spec && <p className="mk-note"><Icon name="layers" size={14} />{w.locked}</p>}
-            {canChat && (
-              <form className="mk-composer" onSubmit={e => { e.preventDefault(); void send(); }}>
-                <input value={chat} onChange={e => setChat(e.target.value)} dir="auto" data-section="chat-input"
-                  placeholder={!spec ? w.placeholder : selectedId ? w.editSelected(selectedId) : w.editPlaceholder}
-                  aria-label={!spec ? w.placeholder : w.editPlaceholder} />
-                <button type="submit" className="mk-btn mk-btn-primary mk-btn-sm" data-action="send-chat" disabled={busy || !chat.trim()}
-                  aria-label={w.send}><Icon name="arrow" size={18} /><span>{w.send}</span></button>
-              </form>
-            )}
-            <p role="status" className="mk-ws-note">{note.text}</p>
-          </div>
-          {session && spec && version !== null && !pending && (
-            <div className="mk-card mk-legacy">
+        <p role="status" className="mk-ws-note">{note.text}</p>
+        {drawerEl}
+      </main>
+    );
+  }
+
+  // ---- the stage: the app in the middle, the chat as a dock under it ------------------------------------
+  return (
+    <main className="mk-stage-page mk-ws" data-mode="stage">
+      <StageBar name={name || w.session} company={company} sector="app_maker" state={session.state} actions={drawerToggle} />
+      <div className="mk-stage-grid">
+        <aside className="mk-stage-rail" aria-label={st.screens}>
+          <small className="mk-stage-label">{st.screens}</small>
+          <ul className="mk-stage-screens">
+            {spec.screens.map(sc => (
+              <li key={sc.id}><button type="button" onClick={() => jump(sc.id)} data-screen={sc.id}>
+                <span className="mk-stage-mini" aria-hidden="true"><i /><i /><i /></span><bdi>{sc.title ?? sc.id}</bdi></button></li>
+            ))}
+          </ul>
+          <nav className="mk-stage-links" aria-label={w.tools}>
+            <a href="/app-preview"><Icon name="phone" size={15} />{st.open.preview}</a>
+            <a href="/editor"><Icon name="pen" size={15} />{st.open.editor}</a>
+            <a href="/versions"><Icon name="history" size={15} />{st.open.versions}</a>
+          </nav>
+        </aside>
+        <section className="mk-stage-center" aria-label={w.prototype}>
+          <div className="mk-stage-spot" aria-hidden="true" />
+          <div className="mk-device"><iframe ref={frame} className="phone" title={w.prototype} src="/preview" onLoad={pushSpec} /></div>
+          {!pending && <p className="mk-stage-hint">{editMode ? <><Icon name="pen" size={14} />{st.tapEdit}</> : <><Icon name="eye" size={14} />{st.tryIt}</>}</p>}
+          {session && version !== null && pending && (
+            <div className="mk-stage-float" data-kind={pending.kind}>
+              {pending.kind === 'style'
+                ? <StyleCard key={pending.id} sessionId={session.id} version={version} lang={lang === 'ar' ? 'ar' : 'en'}
+                    pending={pending as typeof pending & {details: ThemeDetails}} onChange={onChange} onNote={say} />
+                : <ImpactCard key={pending.id} sessionId={session.id} version={version} pending={pending} onChange={onChange} onNote={say} />}
+            </div>
+          )}
+        </section>
+        <aside className="mk-stage-rail mk-stage-rail-end">
+          <Estimate sessionId={session.id} version={version} />
+          {version !== null && !pending && (
+            <div className="mk-stage-card mk-stage-edit mk-legacy">
               <EditPanel key={session.id} sessionId={session.id} spec={spec} version={version} editMode={editMode}
                 onEditMode={on => { setEditMode(on); if (!on) setSelectedId(null); }}
                 selectedId={selectedId} onClearSelection={() => setSelectedId(null)} onChange={onChange} onNote={say} />
             </div>
           )}
-          {session && version !== null && pending?.kind === 'style' && (
-            <StyleCard key={pending.id} sessionId={session.id} version={version} lang={lang === 'ar' ? 'ar' : 'en'}
-              pending={pending as typeof pending & {details: ThemeDetails}} onChange={onChange} onNote={say} />
+          {version !== null && !pending && session.state === 'editing' && (
+            <details className="mk-stage-card mk-stage-ref"><summary><Icon name="image" size={16} />{st.reference}</summary>
+              <ReferenceUpload key={session.id} sessionId={session.id} version={version} onChange={onChange} onNote={say} /></details>
           )}
-          {session && version !== null && pending?.kind !== 'style' && (pending || session.state === 'editing') && (
-            <div className="mk-ws-team">
-              {pending
-                ? <ImpactCard key={pending.id} sessionId={session.id} version={version} pending={pending} onChange={onChange} onNote={say}/>
-                : <ReferenceUpload key={session.id} sessionId={session.id} version={version} onChange={onChange} onNote={say}/>}
-            </div>
-          )}
-        </section>
-        <section className="mk-stage mk-ws-stage" aria-label={w.prototype}>
-          {spec ? <div className="mk-device"><iframe ref={frame} className="phone" title={w.prototype} src="/preview" onLoad={pushSpec} /></div>
-            : <div className="mk-device mk-device-empty"><Icon name="phone" size={40} /><p className="mk-muted">{w.noPrototype}</p></div>}
-          {spec && (
-            <nav className="mk-ws-links" aria-label={w.tools}>
-              <a className="mk-chip" href="/app-preview"><Icon name="phone" size={16} />{w.open.preview}</a>
-              <a className="mk-chip" href="/editor"><Icon name="pen" size={16} />{w.open.editor}</a>
-              <a className="mk-chip" href="/versions"><Icon name="history" size={16} />{w.open.versions}</a>
-              <a className="mk-chip" href="/proposal"><Icon name="doc" size={16} />{w.open.proposal}</a>
-            </nav>
-          )}
-        </section>
-        {session && spec && (
-          <aside className="mk-ws-summary" aria-label={f.proposal.summary}>
-            <ProjectSummary sessionId={session.id} spec={spec} version={version} />
-          </aside>
-        )}
+        </aside>
       </div>
+      <Dock>
+        <AiLine text={busy ? undefined : last?.text} busy={busy}>{choices(last)}</AiLine>
+        {canChat && <Chips items={st.chipsApp} busy={busy} onPick={t => void send(t)} />}
+        <div className="mk-stage-dock-row">
+          {canChat ? (
+            <Composer value={chat} onChange={setChat} onSend={() => void send()} busy={busy} action="send-chat"
+              placeholder={selectedId ? w.editSelected(selectedId) : st.placeholderApp} />
+          ) : <p className="mk-stage-locked"><Icon name="layers" size={15} />{pending ? '' : st.locked}</p>}
+          {session.state !== 'declined' && (
+            <a className="mk-stage-cta" href="/proposal" data-action="next-step">{st.review}<Icon name="arrow" size={18} /></a>
+          )}
+        </div>
+        <p role="status" className="mk-ws-note">{note.text}</p>
+      </Dock>
+      {drawerEl}
     </main>
   );
 }

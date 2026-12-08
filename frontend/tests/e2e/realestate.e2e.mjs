@@ -36,6 +36,28 @@ await scenario('real estate: brief, impact card, office approval, PDF', 9346, as
   await b.click('[data-action=new-brief]');
   await b.waitFor(`location.pathname === '/brief' && document.querySelector('[data-action=send-brief]')`, 15000);
   expect(true, 'a new villa brief opens');
+  // the quick questions: one per screen, answered with taps and numbers, sent as one message
+  await b.click('[data-action=quick-questions]');
+  await b.waitFor(`document.querySelector('[data-section=question][data-slot=land_area]')`, 15000);
+  await b.fill('[data-section=question] input[name=area]', '600');
+  await b.fill('[data-section=question] input[name=w]', '20');
+  await b.fill('[data-section=question] input[name=d]', '30');
+  await b.click('[data-action=next-question]');
+  await b.click('[data-section=question] [data-width="20"]');
+  await b.click('[data-action=next-question]');
+  await b.click('[data-action=next-question]');                       // people: 5
+  await b.click('[data-section=question] [data-majlis=separate]');
+  await b.click('[data-section=question] [data-budget="2000000"]');
+  await b.click('[data-action=finish-questions]');
+  await b.waitFor(`document.querySelector('[data-section=needs-board]')`, 15000);
+  expect(true, 'the quick questions fill the brief: the board and the house appear');
+  await b.goto(BASE + '/workspace');
+  await b.waitFor(`document.querySelector('[data-section=sector-switch] [data-sector=real_estate]')`, 15000);
+  await b.click('[data-section=sector-switch] [data-sector=real_estate]');
+  await b.waitFor(`!!document.querySelector('[data-action=studio] [data-studio="${SLUG}"]')`, 15000);
+  await b.click(`[data-action=studio] [data-studio="${SLUG}"]`);
+  await b.click('[data-action=new-brief]');
+  await b.waitFor(`location.pathname === '/brief' && document.querySelector('[data-action=send-brief]')`, 15000);
   await b.fill('.mk-composer textarea', MESSAGE);
   await b.click('[data-action=send-brief]');
   await b.waitFor(`document.querySelector('[data-section=needs-board]')`, 15000);

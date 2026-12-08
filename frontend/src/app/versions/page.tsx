@@ -102,5 +102,5 @@ function Versions() {
 }
 
 export default function VersionsPage() {
-  return <AppShell active="versions" requires="client"><Versions /></AppShell>;
+  return <AppShell active="versions" requires="client" stage><Versions /></AppShell>;
 }

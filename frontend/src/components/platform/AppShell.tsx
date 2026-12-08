@@ -10,6 +10,7 @@ import {ShellLangContext, usePlatformLang} from '../../lib/usePlatformLang';
 import type {PlatformText} from '../../lib/platformText';
 import {LoadingBlock, TopProgress} from './Loading';
 import {GUIDE_TEXT} from '../../lib/guideText';
+import {STAGE_TEXT} from '../../lib/stageText';
 
 export type NavKey = keyof PlatformText['nav'];
 
@@ -39,7 +40,9 @@ export const COLLAPSE_KEY_NAME = 'mudrik.platform.sidebar';
 
 /** ``requires``: who may see the page. Without the right account the page shows a sign-in prompt
  * instead (the API refuses the data anyway: this is only so nobody sees a broken page). */
-export default function AppShell({active, requires, children}: {active: NavKey; requires?: 'client' | 'studio' | 'mudrik'; children: ReactNode}) {
+/** ``stage``: the client's full-screen dark workspace (no sidebar): a slim top bar whose middle is filled
+ * by the page (StageBar), and the page below it. */
+export default function AppShell({active, requires, stage, children}: {active: NavKey; requires?: 'client' | 'studio' | 'mudrik'; stage?: boolean; children: ReactNode}) {
   const shellLang = usePlatformLang();
   const {lang, dir, t, a, toggle} = shellLang;
   const {user, ready} = useUser();
@@ -90,6 +93,50 @@ export default function AppShell({active, requires, children}: {active: NavKey; 
     );
   };
 
+  const content = (<>
+          {gate === 'wait' ? <div className="mk-page"><LoadingBlock /></div>
+            : gate ? (
+              <div className="mk-page mk-page-narrow">
+                <section className="mk-card mk-empty" data-gate={gate}>
+                  <span className="mk-feature-icon"><Icon name="user" size={24} /></span>
+                  <h2>{gate === 'signin' ? a.needSignIn : gate === 'studio' ? a.studioOnly : gate === 'mudrik' ? a.mudrikOnly : a.clientOnly}</h2>
+                  <p>{gate === 'signin' ? a.needSignInBody : gate === 'studio' ? a.studioOnlyBody : gate === 'mudrik' ? a.mudrikOnlyBody : a.clientOnlyBody}</p>
+                  <div className="mk-empty-actions">
+                    {gate === 'client' ? <a className="mk-btn mk-btn-primary mk-btn-sm" href={isMudrik(user) ? '/admin' : '/company'}>{isMudrik(user) ? t.nav.admin : a.goCompany}</a> : (
+                      <>
+                        <a className="mk-btn mk-btn-primary mk-btn-sm" href={loginUrl(here)}>{a.signIn}</a>
+                        {gate === 'signin' && requires === 'client' && <a className="mk-btn mk-btn-ghost mk-btn-sm" href={`/signup?next=${encodeURIComponent(here)}`}>{a.signUp}</a>}
+                      </>
+                    )}
+                  </div>
+                </section>
+              </div>
+            ) : children}
+</>);
+
+  if (stage) {
+    const st = STAGE_TEXT[lang];
+    return (
+      <div className="mk mk-shell mk-stage-theme" dir={dir} lang={lang} data-stage="true">
+        <a className="mk-skip" href="#mk-main">{t.skip}</a>
+        <TopProgress />
+        <header className="mk-stage-top">
+          <a href="/projects" className="mk-stage-logo" aria-label={st.projects}><Logo size={30} /></a>
+          <div id="mk-stage-slot" className="mk-stage-slot" />
+          <nav className="mk-stage-tools" aria-label={t.menu}>
+            <a href="/projects" className="mk-stage-tool" aria-current={active === 'projects' ? 'page' : undefined}><Icon name="folder" size={17} /><span>{st.projects}</span></a>
+            <button type="button" className="mk-stage-tool" onClick={toggle} lang={lang === 'ar' ? 'en' : 'ar'} data-action="toggle-lang"><Icon name="globe" size={17} /><span>{t.toLang}</span></button>
+            {user ? (
+              <button type="button" className="mk-stage-avatar" title={`${user.name || user.email} · ${st.signOut}`} aria-label={st.signOut}
+                onClick={() => { signOut(); window.location.assign('/login'); }}>{(user.name || user.email).trim().slice(0, 1)}</button>
+            ) : <a className="mk-stage-tool" href={loginUrl(here)}><Icon name="user" size={17} /><span>{a.signIn}</span></a>}
+          </nav>
+        </header>
+        <div id="mk-main" className="mk-stage-main"><ShellLangContext.Provider value={shellLang}>{content}</ShellLangContext.Provider></div>
+      </div>
+    );
+  }
+
   return (
     <div className="mk mk-shell" dir={dir} lang={lang} data-collapsed={collapsed} data-drawer={drawer}>
       <a className="mk-skip" href="#mk-main">{t.skip}</a>
@@ -139,26 +186,7 @@ export default function AppShell({active, requires, children}: {active: NavKey; 
             <Icon name="globe" size={16} />{t.toLang}
           </button>
         </header>
-        <div id="mk-main" className="mk-content"><ShellLangContext.Provider value={shellLang}>
-          {gate === 'wait' ? <div className="mk-page"><LoadingBlock /></div>
-            : gate ? (
-              <div className="mk-page mk-page-narrow">
-                <section className="mk-card mk-empty" data-gate={gate}>
-                  <span className="mk-feature-icon"><Icon name="user" size={24} /></span>
-                  <h2>{gate === 'signin' ? a.needSignIn : gate === 'studio' ? a.studioOnly : gate === 'mudrik' ? a.mudrikOnly : a.clientOnly}</h2>
-                  <p>{gate === 'signin' ? a.needSignInBody : gate === 'studio' ? a.studioOnlyBody : gate === 'mudrik' ? a.mudrikOnlyBody : a.clientOnlyBody}</p>
-                  <div className="mk-empty-actions">
-                    {gate === 'client' ? <a className="mk-btn mk-btn-primary mk-btn-sm" href={isMudrik(user) ? '/admin' : '/company'}>{isMudrik(user) ? t.nav.admin : a.goCompany}</a> : (
-                      <>
-                        <a className="mk-btn mk-btn-primary mk-btn-sm" href={loginUrl(here)}>{a.signIn}</a>
-                        {gate === 'signin' && requires === 'client' && <a className="mk-btn mk-btn-ghost mk-btn-sm" href={`/signup?next=${encodeURIComponent(here)}`}>{a.signUp}</a>}
-                      </>
-                    )}
-                  </div>
-                </section>
-              </div>
-            ) : children}
-        </ShellLangContext.Provider></div>
+        <div id="mk-main" className="mk-content"><ShellLangContext.Provider value={shellLang}>{content}        </ShellLangContext.Provider></div>
       </div>
     </div>
   );

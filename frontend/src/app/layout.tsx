@@ -1,5 +1,6 @@
 import './globals.css';
 import './platform.css';
+import './stage.css';
 import type {ReactNode} from 'react';
 import {IBM_Plex_Sans_Arabic, Noto_Sans_Arabic, Readex_Pro} from 'next/font/google';
 

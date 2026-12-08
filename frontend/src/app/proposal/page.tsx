@@ -245,5 +245,5 @@ function Proposal() {
 }
 
 export default function ProposalPage() {
-  return <AppShell active="proposal" requires="client"><Proposal /></AppShell>;
+  return <AppShell active="proposal" requires="client" stage><Proposal /></AppShell>;
 }

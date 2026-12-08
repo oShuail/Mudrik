@@ -15,13 +15,20 @@ await scenario('landing and platform shell', 9339, async (b, expect) => {
   expect(await b.evaluate(`document.documentElement.dir === 'ltr' && document.querySelector('.mk-hero h1').textContent.startsWith('Your clients see')`), 'English toggle switches to LTR');
   await b.goto(BASE + '/workspace');
   expect(await b.evaluate(`document.documentElement.dir`) === 'ltr', 'language choice is kept across pages');
-  await b.click('.mk-topbar .mk-chip'); await sleep(300);
-  // sidebar
-  expect(await b.evaluate(`document.querySelector('.mk-nav-item[aria-current=page]')?.getAttribute('href') === '/workspace'`), 'current page is marked in the sidebar');
+  // the client stage: no sidebar, a top bar with the steps, projects and language
+  expect(await b.evaluate(`document.querySelector('.mk-shell').dataset.stage === 'true' && !document.querySelector('.mk-nav')`), 'client pages are the stage (no sidebar)');
+  expect(await b.evaluate(`!!document.querySelector('.mk-stage-top .mk-stage-tool[href="/projects"]')`), 'the stage top bar links to My projects');
+  await b.click('[data-action=toggle-lang]'); await sleep(300);
+  expect(await b.evaluate(`document.documentElement.dir === 'rtl'`), 'the stage language toggle switches back to Arabic');
+  // sidebar (settings keeps the platform shell)
+  await b.goto(BASE + '/settings');
+  await b.waitFor(`document.querySelector('.mk-nav-item[aria-current=page]')`);
+  expect(await b.evaluate(`document.querySelector('.mk-nav-item[aria-current=page]')?.getAttribute('href') === '/settings'`), 'current page is marked in the sidebar');
   expect(await b.evaluate(`[...document.querySelectorAll('.mk-nav .mk-nav-item')].every(el => el.tagName === 'A' && el.getAttribute('href'))`), 'every sidebar item opens a real page');
   const before = await b.evaluate(`document.querySelector('.mk-shell').dataset.collapsed`);
   await b.click('.mk-collapse'); await sleep(400);
   expect(await b.evaluate(`document.querySelector('.mk-shell').dataset.collapsed`) !== before, 'sidebar collapses and expands');
+  await b.goto(BASE + '/workspace');
   // identity separation: the prototype keeps the client's own theme
   const frame = `document.querySelector('iframe.phone').contentDocument`;
   await b.waitFor(`${frame}?.querySelector('.p-root')`);

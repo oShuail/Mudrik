@@ -71,5 +71,5 @@ function Preview() {
 }
 
 export default function AppPreviewPage() {
-  return <AppShell active="preview" requires="client"><Preview /></AppShell>;
+  return <AppShell active="preview" requires="client" stage><Preview /></AppShell>;
 }
