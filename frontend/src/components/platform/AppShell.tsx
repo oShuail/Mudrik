@@ -32,7 +32,7 @@ const STUDIO_NAV: typeof CLIENT_NAV = [
   {key: 'companyLink', icon: 'arrow', href: '/company/link'},
 ];
 const MUDRIK_NAV: typeof CLIENT_NAV = [{key: 'admin', icon: 'gauge', href: '/admin'}];
-const STUDIO_HIDDEN = new Set<NavKey>(['projects', 'chat', 'preview', 'editor', 'versions', 'proposal']);
+const STUDIO_HIDDEN = new Set<NavKey>(['home', 'projects', 'chat', 'preview', 'editor', 'versions', 'proposal']);
 const PROJECT_PAGES = new Set<NavKey>(['chat', 'preview', 'editor', 'versions', 'proposal']);
 const FOOT_NAV: typeof CLIENT_NAV = [{key: 'settings', icon: 'settings', href: '/settings'}];
 
@@ -126,7 +126,7 @@ export default function AppShell({active, requires, stage, children}: {active: N
           <nav className="mk-stage-tools" aria-label={t.menu}>
             <a href="/projects" className="mk-stage-tool" aria-current={active === 'projects' ? 'page' : undefined}><Icon name="folder" size={17} /><span>{st.projects}</span></a>
             <button type="button" className="mk-stage-tool" onClick={toggle} lang={lang === 'ar' ? 'en' : 'ar'} data-action="toggle-lang"><Icon name="globe" size={17} /><span>{t.toLang}</span></button>
-            {user ? (
+            {!ready ? null : user ? (
               <button type="button" className="mk-stage-avatar" title={`${user.name || user.email} · ${st.signOut}`} aria-label={st.signOut}
                 onClick={() => { signOut(); window.location.assign('/login'); }}>{(user.name || user.email).trim().slice(0, 1)}</button>
             ) : <a className="mk-stage-tool" href={loginUrl(here)}><Icon name="user" size={17} /><span>{a.signIn}</span></a>}
@@ -140,7 +140,7 @@ export default function AppShell({active, requires, stage, children}: {active: N
   return (
     <div className="mk mk-shell" dir={dir} lang={lang} data-collapsed={collapsed} data-drawer={drawer}>
       <a className="mk-skip" href="#mk-main">{t.skip}</a>
-      <aside className="mk-sidebar" aria-label={t.menu}>
+      <aside className="mk-sidebar" aria-label={t.menu} data-ready={ready ? 'true' : 'false'}>
         <div className="mk-sidebar-head">
           <a href="/" className="mk-sidebar-logo" aria-label={t.nav.home}><Logo size={34} compact={collapsed && !drawer} /></a>
           <button type="button" className="mk-icon-btn mk-only-mobile" onClick={() => setDrawer(false)} aria-label={t.close}>

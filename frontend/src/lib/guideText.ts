@@ -88,7 +88,9 @@ const AR = {
     applied: 'تم تطبيق التعديل.', cancelled: 'ألغينا التعديل.',
     detector: 'كاشف العناصر غير متاح', noComponents: 'ما لقينا عناصر واضحة', shot: 'صورة',
   },
-  ref: {title: 'عندك تطبيق يعجبك شكله؟', body: 'ارفع من 1 إلى 3 صور شاشة، ونطلع منها الألوان والشكل.', pick: 'اختر الصور', chosen: (n: number) => `${n} صور مختارة`, go: 'طبّق الشكل', review: 'راجع الشكل المقترح قبل التطبيق.'},
+  ref: {title: 'عندك تطبيق يعجبك شكله؟', body: 'ارفع من 1 إلى 3 صور شاشة، ونطلع منها الألوان والشكل.', pick: 'اختر الصور', chosen: (n: number) => `${n} صور مختارة`, go: 'طبّق الشكل', review: 'راجع الشكل المقترح قبل التطبيق.',
+    goEarly: 'احفظ الصور', saved: (n: number) => `${n} صور محفوظة. اكتب فكرتك، وأول نسخة نقترح لك فيها شكلها.`,
+    tooMany: 'اختر حتى 3 صور فقط.', tooBig: 'الصورة أكبر من 6 ميجا. اختر صورة أصغر.', badType: 'الصيغ المقبولة: PNG أو JPEG أو WebP.', remove: 'إزالة'},
 };
 
 const EN: typeof AR = {
@@ -171,7 +173,9 @@ const EN: typeof AR = {
     applied: 'Change applied.', cancelled: 'Change cancelled.',
     detector: 'Component detector unavailable', noComponents: 'No clear components found', shot: 'Screenshot',
   },
-  ref: {title: 'Like the look of another app?', body: 'Upload 1 to 3 screenshots; we take the colours and style from them.', pick: 'Choose screenshots', chosen: (n: number) => `${n} selected`, go: 'Use this look', review: 'Review the suggested look before applying it.'},
+  ref: {title: 'Like the look of another app?', body: 'Upload 1 to 3 screenshots; we take the colours and style from them.', pick: 'Choose screenshots', chosen: (n: number) => `${n} selected`, go: 'Use this look', review: 'Review the suggested look before applying it.',
+    goEarly: 'Save screenshots', saved: (n: number) => `${n} screenshots saved. Describe your idea and the first version will propose their look.`,
+    tooMany: 'Choose up to 3 screenshots.', tooBig: 'A screenshot is over 6 MB. Choose a smaller one.', badType: 'Accepted formats: PNG, JPEG or WebP.', remove: 'Remove'},
 };
 
 export const GUIDE_TEXT: Record<PlatformLang, typeof AR> = {ar: AR, en: EN};

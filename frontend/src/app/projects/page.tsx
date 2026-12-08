@@ -11,7 +11,6 @@ import {closeProject, currentProjectId, openProject, stateGroup, type StateGroup
 import {useShellLang} from '../../lib/usePlatformLang';
 import {GUIDE_TEXT, nextFor} from '../../lib/guideText';
 import {LoadingBlock} from '../../components/platform/Loading';
-import StageBar from '../../components/stage/StageBar';
 import {STAGE_TEXT} from '../../lib/stageText';
 import {currentUser} from '../../lib/auth';
 
@@ -19,7 +18,7 @@ type Row = ProjectSummary;
 const FILTERS: ('all' | StateGroup)[] = ['all', 'intake', 'design', 'review', 'approved', 'changes', 'closed'];
 
 function Projects() {
-  const {p, t, lang} = useShellLang();
+  const {p, lang} = useShellLang();
   const st = STAGE_TEXT[lang];
   const [rows, setRows] = useState<Row[] | null>(null);
   const [current, setCurrent] = useState<string | null>(null);
@@ -47,7 +46,6 @@ function Projects() {
 
   return (
     <main className="mk-stage-page mk-stage-home">
-      <StageBar name={t.nav.projects} />
       <section className="mk-stage-ask">
         <span className="mk-stage-kicker">{st.home.sub}</span>
         <h1 className="mk-stage-ask-title">{st.home.hello(currentUser()?.name?.split(' ')[0] ?? '')}</h1>

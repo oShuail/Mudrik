@@ -107,9 +107,10 @@ export async function downloadMyExport(id: string) {
   URL.revokeObjectURL(url);
 }
 
-export function uploadReferences(id: string, version: number, files: File[]) {
+/** ``version`` is null before the first prototype exists: the server keeps the look and proposes it with v1. */
+export function uploadReferences(id: string, version: number | null, files: File[]) {
   const body = new FormData();
-  body.append('expected_version', String(version));
+  if (version !== null) body.append('expected_version', String(version));
   files.forEach(file => body.append('files', file));
   return request<SessionView>(`/sessions/${id}/references`, {method: 'POST', body});
 }

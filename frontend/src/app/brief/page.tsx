@@ -335,9 +335,6 @@ function Brief() {
         <div className="mk-stage-dock-row">
           {drawer !== 'chat' && composer(st.placeholderVilla)}
           {!canType && <p className="mk-stage-locked"><Icon name="layers" size={15} />{pending ? '' : view.state === 'submitted' ? st.locked : ''}</p>}
-          {editing && !pending && (
-            <button type="button" className="mk-stage-cta" data-action="next-step" onClick={() => flash('brief-actions')}>{st.review}<Icon name="arrow" size={18} /></button>
-          )}
           {view.state === 'approved' && (
             <a className="mk-stage-cta" href={`/brief/print?id=${encodeURIComponent(view.id)}`} target="_blank" rel="noreferrer"><Icon name="download" size={17} />{b.print}</a>
           )}

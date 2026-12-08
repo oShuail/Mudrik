@@ -37,7 +37,7 @@ from backend.services.company import CatalogImportError, CompanyStore, UnknownCo
 from backend.services.export import export_proposal
 from backend.services.proposals import (DecisionInvalid, NotReviewed, SubmissionStore, UnknownSubmission,
                                         client_view)
-from backend.services.reference import propose_theme, save_screenshot
+from backend.services.reference import analyse_early_references, propose_theme, save_screenshot
 from backend.services.spec_builder import load_catalog
 from backend.services.llm import get_llm
 from backend.services.patch import PatchRejected
@@ -389,13 +389,27 @@ def cheaper_options(sid: str, body: ProposalDecision, _: Principal = Depends(own
 
 
 @app.post('/sessions/{sid}/references', response_model=SessionView)
-def reference_upload(sid: str, expected_version: int = Form(ge=1), files: list[UploadFile] = File(),
+def reference_upload(sid: str, expected_version: int | None = Form(default=None, ge=1), files: list[UploadFile] = File(),
                      _: Principal = Depends(owned)):
+    """Reference screenshots become a theme proposal the client confirms. Before the first prototype exists
+    (intake or clarifying) there is no theme to change yet: the measured look is kept with the session and
+    proposed together with the first prototype."""
     s = repo.get(sid)
-    if s['state'].value != 'editing' or len(s['versions']) != expected_version:
-        raise VersionConflict('Reference uploads require the current editable version')
     if not 1 <= len(files) <= 3:
         raise HTTPException(422, 'Choose one to three screenshots')
+    if s['state'].value in ('intake', 'clarifying'):
+        if s.get('sector', 'app_maker') != 'app_maker':
+            raise HTTPException(422, 'Reference screenshots are for app projects')
+        try:
+            with repo.message_turn(sid):
+                analyse_early_references(repo, sid, [f.file for f in files])
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except (ImportError, RuntimeError) as exc:
+            raise HTTPException(503, f'Reference analysis unavailable: {exc}') from exc
+        return session_view(sid)
+    if expected_version is None or s['state'].value != 'editing' or len(s['versions']) != expected_version:
+        raise VersionConflict('Reference uploads require the current editable version')
     before = s['versions'][-1]['spec'].model_dump(mode='json')
     with TemporaryDirectory() as folder:
         try:

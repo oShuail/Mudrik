@@ -54,6 +54,8 @@ body:has(.mk){background:#E8DFD0}
 /* ---------- App shell ---------- */
 .mk-shell{--mk-side:260px;display:grid;grid-template-columns:var(--mk-side) minmax(0,1fr);transition:grid-template-columns .25s}
 .mk-shell[data-collapsed=true]{--mk-side:84px}
+/* Until the signed-in user is read, hide the menu and account so the logged-out version never flashes. */
+.mk-sidebar[data-ready="false"] .mk-nav,.mk-sidebar[data-ready="false"] .mk-account{visibility:hidden}
 .mk-sidebar{position:sticky;inset-block-start:0;block-size:100vh;display:flex;flex-direction:column;gap:12px;padding:18px 14px;background:var(--mk-nav);overflow-y:auto;overflow-x:hidden;
   --mk-text:var(--mk-nav-ink);--mk-text-2:var(--mk-nav-ink-2);--mk-line:rgba(232,223,208,.14);--mk-line-strong:rgba(232,223,208,.28);--mk-accent:#A9BCD8;color:var(--mk-text)}
 .mk-sidebar-head{display:flex;align-items:center;justify-content:space-between;padding-inline:6px;min-block-size:44px}
@@ -1396,3 +1398,8 @@ a.mk-nav-item:hover{transform:translateX(-2px)}
   .mk .mk-client-projects{grid-row:2}
   .mk .mk-client-side{grid-column:1 / -1;grid-row:3;flex-direction:row;justify-content:space-between;align-items:center}
 }
+.mk-ref-thumbs{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
+.mk-ref-thumbs li{position:relative;inline-size:64px;block-size:88px;border-radius:10px;overflow:hidden;border:1px solid var(--mk-line-strong)}
+.mk-ref-thumbs img{inline-size:100%;block-size:100%;object-fit:cover;display:block}
+.mk-ref-thumbs button{position:absolute;inset-block-start:2px;inset-inline-end:2px;inline-size:20px;block-size:20px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:14px;line-height:1;cursor:pointer}
+.mk-ref[data-early]{margin-block-start:14px;background:transparent;border:1px dashed var(--mk-line-strong)}

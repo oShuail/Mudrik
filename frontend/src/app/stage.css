@@ -138,6 +138,8 @@
 .mk .mk-stage-cta:hover:not(:disabled){box-shadow:0 10px 24px -12px rgba(201,162,77,.9);transform:translateY(-1px)}
 .mk .mk-stage-cta:disabled{opacity:.4;cursor:not-allowed}
 .mk .mk-stage-cta-wide{inline-size:100%;padding-block:14px;font-size:1rem}
+.mk .mk-stage-cta-wide{white-space:normal;text-align:center;line-height:1.45;padding-inline:16px;min-block-size:48px}
+.mk .mk-stage-cta-wide svg{flex:none}
 .mk .mk-stage-cta-ghost{background:transparent;color:var(--mk-text);border:1px solid var(--mk-line-strong)}
 :dir(rtl) .mk-stage-cta svg{transform:scaleX(-1)}
 

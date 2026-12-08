@@ -267,6 +267,7 @@ export default function Workspace() {
             <Ask kicker={w.routes.clarification} title={last!.text} foot={st.question.appAfter}>
               {choices(last, true)}
               <Composer value={chat} onChange={setChat} onSend={() => void send()} placeholder={st.question.orType} busy={busy} action="send-chat" />
+              <ReferenceUpload key={session.id} sessionId={session.id} version={null} onChange={onChange} onNote={say} />
             </Ask>
           ) : (
             <Ask kicker={D.kicker} title={D.title} body={D.body}>
@@ -276,6 +277,7 @@ export default function Workspace() {
                 <Composer value={chat} onChange={setChat} onSend={() => void send()} placeholder={w.placeholder} busy={busy} action="send-chat" />
                 <div className="mk-stage-examples">{D.examples.map(x => (
                   <button key={x} type="button" className="mk-stage-chip" onClick={() => setChat(x)}><bdi>{x}</bdi></button>))}</div>
+                <ReferenceUpload key={session.id} sessionId={session.id} version={null} onChange={onChange} onNote={say} />
               </>}
             </Ask>
           )}
@@ -329,7 +331,7 @@ export default function Workspace() {
             </div>
           )}
           {version !== null && !pending && session.state === 'editing' && (
-            <details className="mk-stage-card mk-stage-ref"><summary><Icon name="image" size={16} />{st.reference}</summary>
+            <details className="mk-stage-card mk-stage-ref" open><summary><Icon name="image" size={16} />{st.reference}</summary>
               <ReferenceUpload key={session.id} sessionId={session.id} version={version} onChange={onChange} onNote={say} /></details>
           )}
         </aside>

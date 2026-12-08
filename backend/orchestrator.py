@@ -16,7 +16,8 @@ from ml.inference.requirements import predict_requirement
 
 from backend.api_models import MessageView
 from backend.repository import Repository, VersionConflict
-from backend.schemas import AppSpec, MessageIn
+from backend.schemas import AppSpec, MessageIn, Theme
+from backend.services.reference import latest_early_reference
 from backend.services.llm import LLMError, LLMNotConfigured, LLMService, get_llm
 from backend.services.spec_builder import CATALOG_CSV, SpecBuildError, assemble, extract_draft, load_catalog
 from backend.services.patch import EDITABLE_PROPS, PatchRejected, apply_edit, change_type, find_component, summarize
@@ -121,11 +122,21 @@ def _intake(repo, sid, message, llm_factory):
     review = sum(1 for f in spec['features'] if f['status'] == 'needs_review')
     questions = len(spec['open_questions'])
     ar_text = ' '.join(m['text'] for m in repo.get(sid)['messages'] if m['role'] == 'client')
+    ar_note = en_note = ''
+    evidence = latest_early_reference(repo.get(sid)['messages'])
+    if evidence:
+        # Screenshots uploaded before the prototype existed: propose their look on top of v1 (the client confirms).
+        try:
+            theme = Theme.model_validate({**spec['theme'], **evidence['theme']}).model_dump()
+            repo.stage(sid, 'references', {**spec, 'theme': theme}, {**evidence, 'theme': theme}, 1)
+            ar_note, en_note = ' وطلعت لك الشكل المقترح من صورك، راجعه ووافق عليه أو ألغه.', ' The look from your screenshots is proposed below: confirm or cancel it.'
+        except (ValueError, VersionConflict):
+            pass  # the prototype is fine without it; the client can upload again from the editor
     return _reply(repo, sid, _tr(ar_text,
                   f"جهزت أول نموذج. الميزات: {len(spec['features'])} (منها {review} تحتاج مراجعة الشركة)، الشاشات: {len(spec['screens'])}، "
-                  f"الأسئلة المفتوحة: {questions}. جربه في الجوال، واطلب أي تعديل هنا.",
+                  f"الأسئلة المفتوحة: {questions}. جربه في الجوال، واطلب أي تعديل هنا." + ar_note,
                   f"First prototype ready: {len(spec['features'])} features ({review} need company review), "
-                  f"{len(spec['screens'])} screens, {questions} open questions."), 'generated')
+                  f"{len(spec['screens'])} screens, {questions} open questions." + en_note), 'generated')
 
 
 def apply_component_patch(repo: Repository, sid: str, component_id: str, patch: list[dict],
