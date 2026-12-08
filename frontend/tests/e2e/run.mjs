@@ -3,7 +3,7 @@
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const ALL = ['shell', 'renderer', 'components', 'order', 'edit', 'chat', 'pages', 'proposal', 'platform', 'realestate'];
+const ALL = ['shell', 'renderer', 'components', 'order', 'edit', 'chat', 'look', 'pages', 'proposal', 'platform', 'realestate'];
 const names = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
 let failed = 0;
 for (const name of names) {

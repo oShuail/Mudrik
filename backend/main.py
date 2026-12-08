@@ -304,6 +304,7 @@ def get_messages(sid: str, _: Principal = Depends(owned)):
     """The project's chat, oldest first, so the workspace shows it again after a reload. Only what the
     client and the assistant said, with the route and the choices offered; never prompts or model output."""
     return {'messages': [{'role': m['role'], 'text': m['text'], 'route': m.get('route'), 'choices': m.get('choices') or [],
+                          'directions': m.get('directions') or [],
                           'selected_component_id': m.get('selected_component_id'), 'created_at': m.get('created_at')}
                          for m in repo.get(sid)['messages'] if m['role'] in ('client', 'assistant')]}
 

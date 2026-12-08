@@ -4,6 +4,7 @@ import json
 import re
 from typing import Callable
 
+from backend.rules import style_presets
 from backend.rules.change_router import route_change
 from backend.rules.diff_guard import needs_impact
 from backend.rules.impact import build_impact, estimate_scope, scope_report
@@ -191,9 +192,9 @@ COLORS = {  # the words people use -> a calm, readable shade (white text stays l
     'أخضر': '#2F7D4F', 'اخضر': '#2F7D4F', 'green': '#2F7D4F', 'أزرق': '#2563A6', 'ازرق': '#2563A6', 'blue': '#2563A6',
     'كحلي': '#1F3A5F', 'navy': '#1F3A5F', 'أحمر': '#B23A3A', 'احمر': '#B23A3A', 'red': '#B23A3A',
     'عنابي': '#7A2638', 'burgundy': '#7A2638', 'maroon': '#7A2638', 'بنفسجي': '#6B4FA0', 'purple': '#6B4FA0',
-    'وردي': '#C2477A', 'pink': '#C2477A', 'برتقالي': '#C8611F', 'orange': '#C8611F', 'بني': '#7A5230', 'brown': '#7A5230',
-    'ذهبي': '#A8832A', 'gold': '#A8832A', 'رمادي': '#5B6470', 'grey': '#5B6470', 'gray': '#5B6470',
-    'أسود': '#1E1E1E', 'اسود': '#1E1E1E', 'black': '#1E1E1E', 'تركواز': '#1F8A8A', 'teal': '#1F8A8A', 'زيتي': '#5E6B3A', 'olive': '#5E6B3A',
+    'وردي': '#C2477A', 'pink': '#C2477A', 'برتقالي': '#B0541A', 'orange': '#B0541A', 'بني': '#7A5230', 'brown': '#7A5230',
+    'ذهبي': '#8F6B24', 'gold': '#8F6B24', 'رمادي': '#5B6470', 'grey': '#5B6470', 'gray': '#5B6470',
+    'أسود': '#1E1E1E', 'اسود': '#1E1E1E', 'black': '#1E1E1E', 'تركواز': '#187878', 'teal': '#187878', 'زيتي': '#5E6B3A', 'olive': '#5E6B3A',
 }
 THEME_SCHEMA = {'type': 'object', 'properties': {
     'primary': {'type': ['string', 'null'], 'description': 'main colour as #RRGGBB, only if the client asked for a colour'},
@@ -291,37 +292,65 @@ def llm_change_label(text: str, llm: LLMService) -> dict:
 
 DIAGNOSIS = ['Colors and typography', 'Layout and density', 'Navigation', 'Cancel']
 DIAGNOSIS_AR = ['الألوان والخطوط', 'الترتيب والكثافة', 'التنقل', 'إلغاء']
+AREA_OF = {**dict(zip(DIAGNOSIS[:3], style_presets.AREAS)), **dict(zip(DIAGNOSIS_AR[:3], style_presets.AREAS))}
+BACK = {'ar': 'رجوع', 'en': 'Back'}
+
+
+def look_directions(area: str, theme: dict) -> list[dict]:
+    """Three directions for one area. Colours: the learned style clusters when their artifact is published,
+    else the ready-made presets; layout and navigation: always the presets."""
+    if area == 'colors':
+        try:
+            learned = style_directions()
+        except (NotImplementedError, FileNotFoundError, ImportError, ValueError):
+            learned = []
+        if learned:
+            return [{**d, 'title_ar': d['title'], 'title_en': d['title'], 'area': area, 'source': 'learned'} for d in learned]
+    return style_presets.directions(area, theme)
+
+
+def _title(d: dict, ar: bool) -> str:
+    return d.get('title_ar' if ar else 'title_en') or d.get('title') or d['style_id']
 
 
 def _diagnose(repo, sid, message):
     last = next((m for m in reversed(repo.get(sid)['messages']) if m['role'] == 'assistant'), {})
     text = message.text.strip()
     ar = is_ar(text) or text in DIAGNOSIS_AR
-    cancel = DIAGNOSIS_AR[-1] if ar else 'Cancel'
+    areas = DIAGNOSIS_AR if ar else DIAGNOSIS
     if text in ('Cancel', 'إلغاء'):
         repo.set_state(sid, State.EDITING)
         return _reply(repo, sid, 'رجعنا للتعديل.' if ar else 'Returned to editing.', 'cancelled')
+    if text in BACK.values():
+        return _reply(repo, sid, 'وش الجزء اللي تبي تغيره؟' if ar else 'Which part would you like to change?', 'diagnosis',
+                      choices=areas)
     directions = last.get('directions', [])
-    chosen = next((d for d in directions if d['title'] == text), None)
+    chosen = next((d for d in directions if text in (d.get('title_ar'), d.get('title_en'), d.get('title'))), None)
     if chosen:
         spec = repo.latest_spec(sid).model_dump(mode='json')
         candidate = {**spec, 'theme': {**spec['theme'], **chosen['theme']}}
-        repo.stage(sid, 'style', candidate, {'theme': candidate['theme']}, spec['spec_version'])
-        return _reply(repo, sid, 'راجع الشكل المقترح.' if ar else 'Review the proposed style.', 'impact_pending')
-    if text not in DIAGNOSIS + DIAGNOSIS_AR:
-        return _reply(repo, sid, 'اختر اتجاه أو ألغِ.' if ar else 'Choose a direction or cancel.', 'diagnosis',
-                      choices=[d['title'] for d in directions] + [cancel] if directions else (DIAGNOSIS_AR if ar else DIAGNOSIS),
-                      directions=directions)
-    try:
-        directions = style_directions()
-    except (NotImplementedError, FileNotFoundError, ImportError):
-        repo.set_state(sid, State.EDITING)
-        return _reply(repo, sid, ('الاتجاهات الجاهزة للشكل مو متوفرة. اكتب وش تبي (مثلًا "خل اللون كحلي" أو "خله داكن")، '
-                                  'أو ارفع صور تطبيقات تعجبك.') if ar else
-                      ('Ready-made style directions are unavailable. Say what you want ("make it navy", "dark mode") '
-                       'or upload screenshots of apps you like.'), 'style_unavailable')
-    return _reply(repo, sid, 'اختر اتجاه للشكل تشوفه قبل التطبيق.' if ar else 'Choose a style direction to preview.', 'directions',
-                  choices=[d['title'] for d in directions] + [cancel], directions=directions)
+        repo.stage(sid, 'style', candidate, {'theme': candidate['theme'], 'changed': chosen['theme'],
+                                             'direction': {k: chosen.get(k) for k in ('style_id', 'title_ar', 'title_en', 'area', 'source')}},
+                   spec['spec_version'])
+        return _reply(repo, sid, (f'هذا «{_title(chosen, True)}» على الجوال الحين. أكد إذا عجبك، أو ألغِ ونرجع للشكل الحالي.' if ar else
+                                  f'The phone now shows "{_title(chosen, False)}". Confirm it if you like it, or cancel to keep the current look.'),
+                      'impact_pending')
+    area = AREA_OF.get(text)
+    if area is None:
+        if directions:
+            return _reply(repo, sid, 'اختر واحد من الاتجاهات، أو ارجع.' if ar else 'Pick one of the directions, or go back.', 'directions',
+                          choices=[_title(d, ar) for d in directions] + [BACK['ar' if ar else 'en'], areas[-1]], directions=directions)
+        return _reply(repo, sid, 'اختر الجزء اللي تبي تغيره.' if ar else 'Choose the part to change.', 'diagnosis', choices=areas)
+    theme = repo.latest_spec(sid).model_dump(mode='json')['theme']
+    directions = look_directions(area, theme)
+    if not directions:
+        return _reply(repo, sid, 'ما عندي بدائل ثانية لهذا الجزء. اكتب وش تبي بالضبط.' if ar else
+                      'No other options for this part. Say exactly what you want.', 'diagnosis', choices=areas)
+    intro = {'colors': ('اختر ألوان وخط تشوفها على الجوال قبل ما تتطبق:', 'Pick colours and a font to preview on the phone:'),
+             'layout': ('اختر طريقة عرض تشوفها على الجوال قبل ما تتطبق:', 'Pick a layout to preview on the phone:'),
+             'navigation': ('اختر طريقة التنقل بين الشاشات:', 'Pick how people move between screens:')}[area]
+    return _reply(repo, sid, intro[0] if ar else intro[1], 'directions',
+                  choices=[_title(d, ar) for d in directions] + [BACK['ar' if ar else 'en'], areas[-1]], directions=directions)
 
 
 CLARIFY = {'الشكل': 'cosmetic', 'النصوص': 'content', 'ترتيب الشاشات': 'structural', 'ميزة': 'feature',
@@ -419,4 +448,5 @@ def _reply(repo, sid, text, route, choices=(), **metadata):
     repo.add_message(sid, 'assistant', text, route=route, choices=list(choices), **metadata)
     result = view(repo, sid, text, route)
     result.choices = list(choices)
+    result.directions = list(metadata.get('directions') or [])
     return result

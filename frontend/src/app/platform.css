@@ -364,6 +364,12 @@ a.mk-nav-item:hover{background:rgba(120,153,232,.08);color:var(--mk-text)}
 .mk-ws-log li>.mk-badge{align-self:flex-start}
 .mk-ws-choices{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 0;padding:0}
 .mk-ws-choices .mk-chip{cursor:pointer;font:inherit;font-size:.82rem}
+.mk-ws-choices .mk-chip{display:inline-flex;align-items:center;gap:6px}
+.mk-swatch{display:inline-block;inline-size:16px;block-size:16px;border-radius:999px;border:1px solid rgba(255,255,255,.35);flex:none}
+.mk-style-card{display:flex;flex-direction:column;gap:8px}
+.mk-style-card h3{margin:0;font-size:1.05rem}
+.mk-style-changes{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px}
+.mk-style-changes li{display:inline-flex;align-items:center;gap:6px;font-size:.85rem}
 .mk-ws-log p{font-size:.88rem;overflow-wrap:anywhere}
 .mk-ws-log li[data-who=bot] p:has(+code),.mk-ws-log strong+p{color:var(--mk-text-2);font-size:.8rem}
 .mk-ws-log code,.mk-ws-note code{align-self:flex-start;font-size:.72rem;padding:1px 8px;border-radius:999px;background:rgba(120,153,232,.12);color:var(--mk-text-2);direction:ltr}

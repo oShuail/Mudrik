@@ -3,12 +3,14 @@
 // The chat continues after the first prototype (edits, questions, choices as buttons) and comes back after a reload.
 import {useCallback, useEffect, useRef, useState} from 'react';
 import ImpactCard from '../../components/ImpactCard';
+import StyleCard from '../../components/StyleCard';
 import ReferenceUpload from '../../components/ReferenceUpload';
 import EditPanel from '../../components/EditPanel';
 import Icon from '../../components/platform/Icon';
 import {Dots} from '../../components/platform/Loading';
 import {PageHeader, StateBadge, appName} from '../../components/platform/PageParts';
-import {createIntakeSession, getMessages, getSession, listStudios, sendMessage, type SessionView, type Studio} from '../../lib/api';
+import {createIntakeSession, getMessages, getSession, listStudios, sendMessage, type LookDirection, type SessionView, type Studio,
+  type ThemeDetails} from '../../lib/api';
 import {BRIEF_PAGE, startBrief} from '../../lib/brief';
 import {BRIEF_TEXT} from '../../lib/briefText';
 import {PICKED_STUDIO, currentProjectId, rememberProject} from '../../lib/projects';
@@ -16,7 +18,7 @@ import type {AppSpec} from '../../lib/contracts';
 import {isFromPreview, type ToPreview} from '../../lib/previewBridge';
 import {useShellLang} from '../../lib/usePlatformLang';
 
-type Line = {who: 'you' | 'bot'; text: string; route?: string; choices?: string[]};
+type Line = {who: 'you' | 'bot'; text: string; route?: string; choices?: string[]; directions?: LookDirection[]};
 const OPEN = new Set(['intake', 'clarifying', 'editing', 'diagnosing']);
 
 export default function Workspace() {
@@ -42,11 +44,15 @@ export default function Workspace() {
   const [chat, setChat] = useState('');
   const say = useCallback((text: string) => setNote({text}), []);
 
+  // A look waiting for the client's OK (a picked direction or reference screenshots) is drawn on the phone
+  // right away, so they judge it by seeing it; confirm applies it, cancel draws the saved look again.
+  const preview = spec && pending && pending.kind !== 'impact' && pending.details.theme
+    ? {...spec, theme: {...spec.theme, ...pending.details.theme}} : spec;
   const pushSpec = useCallback(() => {
-    if (!spec || !frame.current?.contentWindow) return;
-    const msg: ToPreview = {type: 'mudrik:spec', spec, editMode, selectedId};
+    if (!preview || !frame.current?.contentWindow) return;
+    const msg: ToPreview = {type: 'mudrik:spec', spec: preview, editMode, selectedId};
     frame.current.contentWindow.postMessage(msg, window.location.origin);
-  }, [spec, editMode, selectedId]);
+  }, [preview, editMode, selectedId]);
 
   useEffect(() => { pushSpec(); }, [pushSpec]);
   useEffect(() => {
@@ -102,7 +108,7 @@ export default function Workspace() {
       return getMessages(view.id).then(({messages}) => {
         if (activeSession.current !== view.id) return;
         setLog(messages.map(m => ({who: m.role === 'client' ? 'you' : 'bot', text: m.text, route: m.route ?? undefined,
-                                   choices: m.choices})));
+                                   choices: m.choices, directions: m.directions})));
       });
     }).catch(() => { /* gone (server restarted) or API down: start fresh */ });
   }, []);
@@ -126,7 +132,7 @@ export default function Workspace() {
       setSession(s => (s ? {...s, state: r.state} : s));
       if (r.spec) { setSpec(r.spec); setVersion(r.version); }
       setPending(r.pending ?? null);
-      setLog(l => [...l, {who: 'bot', text: r.reply, route: r.route, choices: r.choices}]);
+      setLog(l => [...l, {who: 'bot', text: r.reply, route: r.route, choices: r.choices, directions: r.directions}]);
       setNote({text: ''}); if (typed === undefined) setChat('');
     } catch (err) { say(err instanceof Error ? err.message : String(err)); } finally { setBusy(false); }
   };
@@ -192,10 +198,17 @@ export default function Workspace() {
                     <p dir="auto">{line.text}</p>
                     {i === lastBot && canChat && !!line.choices?.length && (
                       <div className="mk-chips mk-ws-choices" role="group">
-                        {line.choices.map(c => (
-                          <button key={c} type="button" className="mk-chip" data-action="choice" disabled={busy}
-                            onClick={() => void send(c)}><bdi>{c}</bdi></button>
-                        ))}
+                        {line.choices.map(c => {
+                          const look = line.directions?.find(d => d.title_ar === c || d.title_en === c);
+                          return (
+                            <button key={c} type="button" className="mk-chip" data-action="choice" data-style={look?.style_id} disabled={busy}
+                              onClick={() => void send(c)}>
+                              {look?.theme.primary && <span className="mk-swatch" aria-hidden="true"
+                                style={{background: `linear-gradient(135deg, ${look.theme.primary} 55%, ${look.theme.background ?? look.theme.primary} 55%)`}} />}
+                              <bdi>{c}</bdi>
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
                   </li>
@@ -225,7 +238,11 @@ export default function Workspace() {
                 selectedId={selectedId} onClearSelection={() => setSelectedId(null)} onChange={onChange} onNote={say} />
             </div>
           )}
-          {session && version !== null && (pending || session.state === 'editing') && (
+          {session && version !== null && pending?.kind === 'style' && (
+            <StyleCard key={pending.id} sessionId={session.id} version={version} lang={lang === 'ar' ? 'ar' : 'en'}
+              pending={pending as typeof pending & {details: ThemeDetails}} onChange={onChange} onNote={say} />
+          )}
+          {session && version !== null && pending?.kind !== 'style' && (pending || session.state === 'editing') && (
             <div className="mk-legacy mk-ws-team">
               {pending
                 ? <ImpactCard key={pending.id} sessionId={session.id} version={version} pending={pending} onChange={onChange} onNote={say}/>

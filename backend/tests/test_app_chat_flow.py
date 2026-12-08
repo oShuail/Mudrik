@@ -116,7 +116,7 @@ def test_history_is_only_what_was_said(monkeypatch):
     say(sid, 'how much is it now?')
     said = client.get(f'/sessions/{sid}/messages').json()['messages']
     assert said[-2]['text'] == 'how much is it now?' and said[-1]['route'] == 'answer'
-    assert set(said[-1]) == {'role', 'text', 'route', 'choices', 'selected_component_id', 'created_at'}
+    assert set(said[-1]) == {'role', 'text', 'route', 'choices', 'directions', 'selected_component_id', 'created_at'}
 
 
 def test_the_change_classifier_rebuilds_itself(tmp_path, monkeypatch):
@@ -136,3 +136,85 @@ def test_the_change_classifier_rebuilds_itself(tmp_path, monkeypatch):
 ])
 def test_theme_words(text, expect):
     assert orchestrator.theme_change(text, None) == expect
+
+
+# ---- "I don't like it": colours, layout, navigation ---------------------------------------------------------
+from backend.rules import style_presets  # noqa: E402
+
+
+def _diag(monkeypatch):
+    monkeypatch.setattr('backend.orchestrator.predict_change', lambda t: label('vague'))
+    monkeypatch.setattr('backend.orchestrator.style_directions', lambda: (_ for _ in ()).throw(FileNotFoundError('no clusters')))
+    sid = session()
+    assert say(sid, 'مو عاجبني')['route'] == 'diagnosis'
+    return sid
+
+
+@pytest.mark.parametrize('area_ar,key', [('الألوان والخطوط', 'primary'), ('الترتيب والكثافة', 'radius'), ('التنقل', 'nav')])
+def test_each_part_offers_its_own_directions(monkeypatch, area_ar, key):
+    sid = _diag(monkeypatch)
+    current = client.get(f'/sessions/{sid}/spec').json()['theme']
+    body = say(sid, area_ar)
+    assert body['route'] == 'directions' and body['choices'][-2:] == ['رجوع', 'إلغاء']
+    dirs = body['directions']
+    assert 2 <= len(dirs) <= 3 and all(d['source'] == 'preset' and key in d['theme'] for d in dirs)
+    assert all(style_presets.distance(d['theme'], current) > 0.05 for d in dirs)     # never the look it already has
+    assert [d['title_ar'] for d in dirs] == body['choices'][:-2]
+
+
+def test_choose_previews_then_confirm_applies(monkeypatch):
+    sid = _diag(monkeypatch)
+    dirs = say(sid, 'الألوان والخطوط')['directions']
+    body = say(sid, dirs[0]['title_ar'])
+    assert body['route'] == 'impact_pending' and body['pending']['kind'] == 'style'
+    assert body['pending']['details']['direction']['title_ar'] == dirs[0]['title_ar']
+    assert body['pending']['details']['changed'] == dirs[0]['theme'] and body['version'] == 1   # nothing applied yet
+    done = client.post(f'/sessions/{sid}/style/confirm', json={'proposal_id': body['pending']['id'], 'expected_version': 1}).json()
+    assert done['version'] == 2 and done['state'] == 'editing'
+    assert all(done['spec']['theme'][k] == v for k, v in dirs[0]['theme'].items())
+
+
+def test_cancel_keeps_the_look_and_back_returns_to_the_parts(monkeypatch):
+    sid = _diag(monkeypatch)
+    before = client.get(f'/sessions/{sid}/spec').json()['theme']
+    assert say(sid, 'التنقل')['route'] == 'directions'
+    assert say(sid, 'رجوع')['choices'] == ['الألوان والخطوط', 'الترتيب والكثافة', 'التنقل', 'إلغاء']
+    dirs = say(sid, 'التنقل')['directions']
+    body = say(sid, dirs[0]['title_ar'])
+    done = client.post(f'/sessions/{sid}/style/cancel', json={'proposal_id': body['pending']['id'], 'expected_version': 1}).json()
+    assert done['version'] == 1 and done['state'] == 'editing' and done['spec']['theme'] == before
+
+
+def test_english_and_learned_clusters_when_published(monkeypatch):
+    monkeypatch.setattr('backend.orchestrator.predict_change', lambda t: label('vague'))
+    monkeypatch.setattr('backend.orchestrator.style_directions',
+                        lambda: [{'style_id': 'c3', 'title': 'Soft pastel', 'theme': {'primary': '#C07A7A'}}])
+    sid = session()
+    say(sid, "I don't like it")
+    body = say(sid, 'Colors and typography')
+    assert body['choices'] == ['Soft pastel', 'Back', 'Cancel'] and body['directions'][0]['source'] == 'learned'
+
+
+def contrast(a, b):
+    def lum(h):
+        c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        c = [x / 12.92 if x <= .03928 else ((x + .055) / 1.055) ** 2.4 for x in c]
+        return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]
+    hi, lo = sorted([lum(a), lum(b)], reverse=True)
+    return (hi + .05) / (lo + .05)
+
+
+def test_presets_are_readable_and_distinct():
+    from backend.schemas import Theme
+    for area, items in style_presets.SETS.items():
+        for p in items:
+            Theme.model_validate({**Theme().model_dump(), **p['theme']})          # every preset is a valid theme
+        if 'primary' in p['theme']:      # buttons have white text: WCAG AA 4.5:1, and 3:1 for the colour on the page
+            assert contrast(p['theme']['primary'], '#FFFFFF') >= 4.5, p['style_id']
+            assert contrast(p['theme']['primary'], p['theme']['background']) >= 3, p['style_id']
+        ids = [p['style_id'] for p in items]
+    for word, hex_ in orchestrator.COLORS.items():      # the colour words ("خل اللون ذهبي") too
+        assert contrast(hex_, '#FFFFFF') >= 4.5, word
+        assert len(ids) == len(set(ids))
+    picks = style_presets.directions('colors', {'mode': 'light', 'primary': '#1F3A5F', 'background': '#F4F6FA', 'font': 'default'})
+    assert 'trusted' not in [p['style_id'] for p in picks] and len({p['theme']['primary'] for p in picks}) == 3

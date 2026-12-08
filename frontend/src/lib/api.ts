@@ -39,15 +39,19 @@ export interface ImpactDetails {
   budget_fit: string; effort_change: {hours_min: number; hours_max: number};
   estimate: {sar_min: number; sar_max: number; unpriced: string[]};
 }
+/** A look direction offered after "I don't like it": hand-made presets, or learned style clusters. */
+export interface LookDirection { style_id: string; title_ar: string; title_en: string; area: 'colors' | 'layout' | 'navigation';
+  source: 'preset' | 'learned'; theme: Partial<NonNullable<AppSpec['theme']>> }
 export interface ThemeDetails {
   theme: NonNullable<AppSpec['theme']>; warnings?: string[];
+  changed?: Partial<NonNullable<AppSpec['theme']>>; direction?: Omit<LookDirection, 'theme'>;
   detections?: {image: number; components: {label: string}[] | null; palette: string[]}[];
 }
 export type Pending = {id: string} & ({kind: 'impact'; details: ImpactDetails} | {kind: 'references' | 'style'; details: ThemeDetails});
 export interface Studio { slug: string; name: string; sector?: string; summary?: string }
 export interface SessionView { pending?: Pending | null; id: string; state: string; spec: AppSpec | null; version: number | null; mode: 'fixture' | 'live'; studio?: Studio | null }
 export interface ProjectSummary { id: string; sector?: 'app_maker' | 'real_estate'; state: string; mode: string; created_at: string; version: number | null; app_name: string; studio: Studio | null }
-export interface MessageView extends SessionView { reply: string; route: string; choices: string[] }
+export interface MessageView extends SessionView { reply: string; route: string; choices: string[]; directions?: LookDirection[] }
 export interface VersionInfo {
   version: number; parent_version: number | null; change_summary: string; change_type: string;
   created_by: string; restored_from: number | null; created_at: string;
@@ -62,7 +66,7 @@ export const listMyProjects = () => request<ProjectSummary[]>('/me/sessions');
 export const listStudios = () => request<Studio[]>('/studios');
 export const getStudio = (slug: string) => request<Studio>(`/studios/${encodeURIComponent(slug)}`);
 export const getSession = (id: string) => request<SessionView>(`/sessions/${id}`);
-export interface ChatMessage { role: 'client' | 'assistant'; text: string; route: string | null; choices: string[];
+export interface ChatMessage { role: 'client' | 'assistant'; text: string; route: string | null; choices: string[]; directions?: LookDirection[];
   selected_component_id: string | null; created_at: string | null }
 /** The project's chat, oldest first, so the workspace shows it again after a reload. */
 export const getMessages = (id: string) => request<{messages: ChatMessage[]}>(`/sessions/${id}/messages`);
