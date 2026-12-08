@@ -14,6 +14,7 @@ import {useCurrentProject} from '../../lib/projects';
 import {fitTone, getScope, num, type ScopeReport} from '../../lib/scope';
 import {useShellLang} from '../../lib/usePlatformLang';
 import {LoadingBlock} from '../../components/platform/Loading';
+import {byImportance, featureName} from '../../lib/features';
 
 function Proposal() {
   const {t, f, p, lang} = useShellLang();
@@ -58,7 +59,7 @@ function Proposal() {
   });
   const reopen = () => act(async () => { setSession(await reopenProposal(session!.id, session!.version!)); });
   const targetName = (type: string, id: string) =>
-    type === 'feature' ? spec?.features.find(x => x.id === id)?.title || spec?.features.find(x => x.id === id)?.catalog_id || id
+    type === 'feature' ? (spec?.features.find(x => x.id === id) ? featureName(spec.features.find(x => x.id === id)!) : id)
     : type === 'screen' ? spec?.screens.find(x => x.id === id)?.title || id : r.general;
 
   useEffect(() => {
@@ -68,9 +69,9 @@ function Proposal() {
 
   const feasibility = new Map(scope?.feasibility.map(x => [x.feature_id, x]) ?? []);
   const groups: [string, Feature[], string][] = spec ? [
-    [r.included, spec.features.filter(x => (x.status ?? 'included') === 'included'), 'approved'],
-    [r.review, spec.features.filter(x => x.status === 'needs_review'), 'review'],
-    [r.excluded, spec.features.filter(x => x.status === 'excluded'), 'closed'],
+    [r.included, byImportance(spec.features.filter(x => (x.status ?? 'included') === 'included')), 'approved'],
+    [r.review, byImportance(spec.features.filter(x => x.status === 'needs_review')), 'review'],
+    [r.excluded, byImportance(spec.features.filter(x => x.status === 'excluded')), 'closed'],
   ] : [];
   const c = spec?.constraints ?? {};
   const budget = c.budget_sar_max ? `${c.budget_sar_min ? num(c.budget_sar_min, lang) + '–' : ''}${num(c.budget_sar_max, lang)} ${r.sar}` : r.notSet;
@@ -153,7 +154,7 @@ function Proposal() {
                               const fe = feasibility.get(x.catalog_id ?? x.title ?? '');
                               return (
                                 <li key={x.id}>
-                                  <strong><bdi>{x.title || x.catalog_id || x.id}</bdi></strong>
+                                  <strong><bdi>{featureName(x)}</bdi></strong>
                                   <span className="mk-flist-tags">
                                     {x.priority && <span className="mk-badge">{L.priority[x.priority]}</span>}
                                     {x.source && x.source !== 'client' && <span className="mk-badge">{L.source[x.source]}</span>}

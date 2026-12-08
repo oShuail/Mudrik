@@ -62,6 +62,10 @@ export const listMyProjects = () => request<ProjectSummary[]>('/me/sessions');
 export const listStudios = () => request<Studio[]>('/studios');
 export const getStudio = (slug: string) => request<Studio>(`/studios/${encodeURIComponent(slug)}`);
 export const getSession = (id: string) => request<SessionView>(`/sessions/${id}`);
+export interface ChatMessage { role: 'client' | 'assistant'; text: string; route: string | null; choices: string[];
+  selected_component_id: string | null; created_at: string | null }
+/** The project's chat, oldest first, so the workspace shows it again after a reload. */
+export const getMessages = (id: string) => request<{messages: ChatMessage[]}>(`/sessions/${id}/messages`);
 export const getSpec = (id: string, version?: number) =>
   request<AppSpec>(`/sessions/${id}/spec${version ? `?version=${version}` : ''}`);
 export const sendMessage = (id: string, text: string, selected_component_id?: string | null) =>

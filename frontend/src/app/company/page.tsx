@@ -24,6 +24,7 @@ import {
 import {useUser} from '../../lib/auth';
 import {useShellLang} from '../../lib/usePlatformLang';
 import {LoadingBlock} from '../../components/platform/Loading';
+import {byImportance, featureName} from '../../lib/features';
 
 const STATUS_TONE: Record<string, string> = {
   submitted: 'intake', in_review: 'review', approved: 'approved', changes_requested: 'changes', declined: 'closed', withdrawn: 'closed',
@@ -53,8 +54,10 @@ function Review({id, onChanged}: {id: string; onChanged: () => void}) {
   const spec = sub.spec, scope = sub.scope;
   const open = sub.status === 'in_review' || sub.status === 'submitted';
   const flagged = scope.feasibility.filter(x => x.status !== 'supported');
+  // feasibility rows name a catalog id (or an off-catalog title): show the feature's name instead
+  const featureLabel = (key: string) => { const hit = spec.features.find(x => x.catalog_id === key || x.title === key); return hit ? featureName(hit) : key; };
   const targets = (type: NewComment['target_type']) =>
-    type === 'feature' ? spec.features.map(x => [x.id, x.title || x.catalog_id || x.id] as const)
+    type === 'feature' ? spec.features.map(x => [x.id, featureName(x)] as const)
     : type === 'screen' ? spec.screens.map(x => [x.id, x.title || x.id] as const) : [['', r.general] as const];
   const nameOf = (type: string, tid: string) => targets(type as NewComment['target_type']).find(([k]) => k === tid)?.[1] ?? tid;
 
@@ -107,9 +110,9 @@ function Review({id, onChanged}: {id: string; onChanged: () => void}) {
         <section className="mk-card">
           <h2 className="mk-card-title">{r.features} · <bdi>{spec.features.length}</bdi> · {r.screens} · <bdi>{spec.screens.length}</bdi></h2>
           <ul className="mk-flist">
-            {spec.features.map(x => (
+            {byImportance(spec.features).map(x => (
               <li key={x.id}>
-                <strong><bdi>{x.title || x.catalog_id || x.id}</bdi></strong>
+                <strong><bdi>{featureName(x)}</bdi></strong>
                 <span className="mk-flist-tags">
                   {x.priority && <span className="mk-badge">{L.priority[x.priority]}</span>}
                   {x.status !== 'included' && <span className="mk-badge mk-badge-review">{x.status === 'excluded' ? r.excluded : r.review}</span>}
@@ -125,7 +128,7 @@ function Review({id, onChanged}: {id: string; onChanged: () => void}) {
           <ul className="mk-flist">
             {flagged.map(x => (
               <li key={x.feature_id}>
-                <strong><bdi>{x.feature_id}</bdi></strong>
+                <strong><bdi>{featureLabel(x.feature_id)}</bdi></strong>
                 <span className="mk-flist-tags"><span className={`mk-badge mk-badge-${fitTone(x.status)}`}>{L.feasibility[x.status] ?? x.status}</span></span>
                 {x.reason && <small className="mk-muted"><bdi>{x.reason}</bdi></small>}
               </li>

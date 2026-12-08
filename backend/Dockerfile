@@ -13,6 +13,12 @@ RUN if [ "$WITH_DETECTOR" = "1" ]; then \
 COPY backend /app/backend
 COPY contracts /app/contracts
 COPY ml/inference /app/ml/inference
+# 4.4 change classifier: the weights are not in Git, so the image builds them from the committed recipe and the
+# built dataset (about 2 s; scores in models/change_clf/manifest.json)
+COPY ml/__init__.py ml/change_pipeline.py /app/ml/
+COPY models/change_clf/manifest.json /app/models/change_clf/manifest.json
+COPY data/change_requests.csv /app/data/change_requests.csv
+RUN python -m ml.change_pipeline
 COPY scripts/check_gold.py /app/scripts/check_gold.py
 # 3.3 chat-to-spec reads the company catalog at runtime
 COPY data/demo_company /app/data/demo_company

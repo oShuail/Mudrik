@@ -84,7 +84,7 @@ def test_scope_impact_preserves_version_until_decision(monkeypatch):
     response = client.post(base+'/messages',json={'text':'Add reorder','selected_component_id':'c_prod_add'}).json()
     assert response['version'] == 1 and response['route'] == 'impact_pending'
     card = response['pending']['details']
-    assert 'reorder' in card['added_features'] and card['effort_change']['hours_min'] > 0
+    assert 'Reorder' in card['added_features'] and card['effort_change']['hours_min'] > 0
     decision = dict(expected_version=1, proposal_id=response['pending']['id'])
     options = client.post(base+'/impact/options',json=decision)
     assert options.status_code == 200 and options.json()['original']

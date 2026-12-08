@@ -2,7 +2,7 @@
 // 3.4: select-to-edit panel. Edit mode, selected component, message or direct prop edit,
 // version history with Undo and Restore. Every change goes through the API as a new version.
 import {useCallback, useEffect, useState} from 'react';
-import {applyPatch, listVersions, restoreVersion, sendMessage, undo, type PatchOp, type SessionView, type VersionInfo} from '../lib/api';
+import {applyPatch, listVersions, restoreVersion, undo, type PatchOp, type SessionView, type VersionInfo} from '../lib/api';
 import type {AppSpec, Component} from '../lib/contracts';
 import {usePanelText} from '../lib/usePlatformLang';
 
@@ -52,9 +52,7 @@ export interface EditPanelProps {
 export default function EditPanel({sessionId, spec, version, editMode, onEditMode, selectedId, onClearSelection, onChange, onNote}: EditPanelProps) {
   const {f, p} = usePanelText();
   const t = f.panel;
-  const [choices,setChoices] = useState<string[]>([]);
   const [versions, setVersions] = useState<VersionInfo[]>([]);
-  const [text, setText] = useState('');
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const component = findComponent(spec, selectedId);
@@ -77,13 +75,6 @@ export default function EditPanel({sessionId, spec, version, editMode, onEditMod
     try { await task(); } catch (e) { onNote(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   };
 
-  const submitMessage = (message=text.trim()) => run(async () => {
-    const started = performance.now();
-    const r = await sendMessage(sessionId, message, selectedId);
-    if (r.spec) onChange(r, `${r.reply} (${r.route}, ${Math.round(performance.now() - started)} ms)`); else onNote(r.reply);
-    setChoices(r.choices); setText('');
-  });
-
   const submitDirect = () => run(async () => {
     if (!component) return;
     const ops: PatchOp[] = [];
@@ -95,10 +86,9 @@ export default function EditPanel({sessionId, spec, version, editMode, onEditMod
       else ops.push({op: before === undefined ? 'add' : 'replace', path: `/props/${key}`, value: fromInput(key, raw)});
     }
     if (!ops.length) { onNote(t.nothing); return; }
-    const started = performance.now();
     const summary = `${component.id}: ${ops.map(o => o.path.replace('/props/', '')).join(', ')}`;
     const view = await applyPatch(sessionId, component.id, ops, version, summary);
-    onChange(view, `${t.applied(component.id, view.version ?? 0)} (${Math.round(performance.now() - started)} ms)`);
+    onChange(view, t.applied(component.id, view.version ?? 0));
   });
 
   const latest = versions.length ? versions[versions.length - 1] : null;
@@ -141,13 +131,6 @@ export default function EditPanel({sessionId, spec, version, editMode, onEditMod
         </div>
       ) : editMode ? <p className="muted">{t.noneSelected}</p> : null}
 
-      <form onSubmit={e => { e.preventDefault(); if (text.trim()) submitMessage(); }}>
-        <input value={text} onChange={e => setText(e.target.value)} dir="auto"
-          placeholder={component ? `${t.describeTo} ${component.id}` : t.ask} />
-        <button type="submit" data-action="send" disabled={busy || !text.trim()}>{t.send}</button>
-      </form>
-
-      {choices.map(c=><button key={c} disabled={busy} onClick={()=>submitMessage(c)}>{c}</button>)}
       <div className="edit-versions">
         <div className="edit-versions-head">
           <strong>{t.versions}</strong>

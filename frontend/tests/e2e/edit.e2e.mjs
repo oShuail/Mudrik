@@ -46,10 +46,14 @@ await scenario('edit, version label, undo', 9344, async (b, expect) => {
   expect(ms < 3000, `text edit re-rendered in ${ms} ms`);
   expect((await version(3)).startsWith('v3 · content'), 'text edit recorded as content: ' + await version(3));
 
-  // natural language without a provider: explicit, nothing changes
-  await b.fill('.edit-panel > form input', 'خل الزر أكبر');
-  await b.click('.edit-panel > form [data-action=send]'); await sleep(600);
-  expect((await status()).includes('not_configured'), 'NL edit without a provider is explicit');
+  // natural language in the one chat box, with the component selected, and no provider: explicit, nothing changes
+  expect(!(await b.evaluate(`!!document.querySelector('.edit-panel form:not(.edit-props) input')`)), 'one chat box only (no second one in the panel)');
+  expect((await b.evaluate(`document.querySelector('.mk-composer input').placeholder`)).includes('c_login_btn'), 'the chat box says which component it edits');
+  await b.fill('.mk-composer input', 'خل الزر أكبر');
+  await b.click('.mk-composer [data-action=send-chat]');
+  await b.waitFor(`!!document.querySelector('.mk-ws-log li[data-who=bot][data-route=not_configured]')`, 8000);
+  const said = await b.evaluate(`[...document.querySelectorAll('.mk-ws-log li[data-who=bot] p')].pop().textContent`);
+  expect(/[\u0600-\u06ff]/.test(said) && !said.includes('['), 'NL edit without a provider is explicit, in Arabic, without debug text: ' + said.slice(0, 80));
   expect((await versions()).length === 3, 'and adds no version');
 
   await b.click('.edit-versions [data-action=undo]');

@@ -361,6 +361,9 @@ a.mk-nav-item:hover{background:rgba(120,153,232,.08);color:var(--mk-text)}
 .mk-ws-log small{font-size:.72rem;color:var(--mk-text-2)}
 .mk-ws-log li[data-who=you] small{color:#DCE6FF}
 .mk-ws-log strong{font-size:.88rem;color:#F1D08E}
+.mk-ws-log li>.mk-badge{align-self:flex-start}
+.mk-ws-choices{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 0;padding:0}
+.mk-ws-choices .mk-chip{cursor:pointer;font:inherit;font-size:.82rem}
 .mk-ws-log p{font-size:.88rem;overflow-wrap:anywhere}
 .mk-ws-log li[data-who=bot] p:has(+code),.mk-ws-log strong+p{color:var(--mk-text-2);font-size:.8rem}
 .mk-ws-log code,.mk-ws-note code{align-self:flex-start;font-size:.72rem;padding:1px 8px;border-radius:999px;background:rgba(120,153,232,.12);color:var(--mk-text-2);direction:ltr}

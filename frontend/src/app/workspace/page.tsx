@@ -1,13 +1,14 @@
 'use client';
 // 3.2/3.4: AI chat workspace. Chat and edit panel on one side, the prototype iframe in a phone frame on the other.
-// The chat log shows only what was sent and answered in this tab: the API has no message-history endpoint.
+// The chat continues after the first prototype (edits, questions, choices as buttons) and comes back after a reload.
 import {useCallback, useEffect, useRef, useState} from 'react';
 import ImpactCard from '../../components/ImpactCard';
 import ReferenceUpload from '../../components/ReferenceUpload';
 import EditPanel from '../../components/EditPanel';
 import Icon from '../../components/platform/Icon';
+import {Dots} from '../../components/platform/Loading';
 import {PageHeader, StateBadge, appName} from '../../components/platform/PageParts';
-import {createIntakeSession, getSession, listStudios, sendMessage, type SessionView, type Studio} from '../../lib/api';
+import {createIntakeSession, getMessages, getSession, listStudios, sendMessage, type SessionView, type Studio} from '../../lib/api';
 import {BRIEF_PAGE, startBrief} from '../../lib/brief';
 import {BRIEF_TEXT} from '../../lib/briefText';
 import {PICKED_STUDIO, currentProjectId, rememberProject} from '../../lib/projects';
@@ -15,7 +16,8 @@ import type {AppSpec} from '../../lib/contracts';
 import {isFromPreview, type ToPreview} from '../../lib/previewBridge';
 import {useShellLang} from '../../lib/usePlatformLang';
 
-type Line = {who: 'you' | 'bot'; text: string; route?: string};
+type Line = {who: 'you' | 'bot'; text: string; route?: string; choices?: string[]};
+const OPEN = new Set(['intake', 'clarifying', 'editing', 'diagnosing']);
 
 export default function Workspace() {
   const {f, t, a, lang} = useShellLang();
@@ -97,6 +99,11 @@ export default function Workspace() {
       if (activeSession.current) return;
       activeSession.current = view.id; setSession({id: view.id, state: view.state, mode: view.mode, studio: view.studio});
       setSpec(view.spec); setVersion(view.version); setPending(view.pending ?? null);
+      return getMessages(view.id).then(({messages}) => {
+        if (activeSession.current !== view.id) return;
+        setLog(messages.map(m => ({who: m.role === 'client' ? 'you' : 'bot', text: m.text, route: m.route ?? undefined,
+                                   choices: m.choices})));
+      });
     }).catch(() => { /* gone (server restarted) or API down: start fresh */ });
   }, []);
 
@@ -110,18 +117,21 @@ export default function Workspace() {
     } catch (e) { say(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   };
 
-  const send = async () => {
-    if (!session || !chat.trim()) return;
-    const text = chat.trim();
+  const send = async (typed?: string) => {
+    const text = (typed ?? chat).trim();
+    if (!session || !text) return;
     setBusy(true); setLog(l => [...l, {who: 'you', text}]);
     try {
-      const r = await sendMessage(session.id, text);
+      const r = await sendMessage(session.id, text, spec ? selectedId : null);
       setSession(s => (s ? {...s, state: r.state} : s));
       if (r.spec) { setSpec(r.spec); setVersion(r.version); }
-      setLog(l => [...l, {who: 'bot', text: r.reply, route: r.route}]);
-      setNote({text: r.reply, route: r.route}); setChat('');
+      setPending(r.pending ?? null);
+      setLog(l => [...l, {who: 'bot', text: r.reply, route: r.route, choices: r.choices}]);
+      setNote({text: ''}); if (typed === undefined) setChat('');
     } catch (err) { say(err instanceof Error ? err.message : String(err)); } finally { setBusy(false); }
   };
+  const canChat = !!session && OPEN.has(session.state) && !pending;
+  const lastBot = log.reduce((at, line, i) => (line.who === 'bot' ? i : at), -1);
 
   const name = appName(spec);
   return (
@@ -176,26 +186,37 @@ export default function Workspace() {
             {log.length > 0 && (
               <ol className="mk-ws-log" aria-live="polite">
                 {log.map((line, i) => (
-                  <li key={i} data-who={line.who}>
+                  <li key={i} data-who={line.who} data-route={line.route}>
                     <small>{line.who === 'you' ? w.you : w.assistant}</small>
-                    {line.route && w.routes[line.route] && <strong>{w.routes[line.route]}</strong>}
+                    {line.route && w.routes[line.route] && <span className="mk-badge">{w.routes[line.route]}</span>}
                     <p dir="auto">{line.text}</p>
-                    {line.route && <code>{line.route}</code>}
+                    {i === lastBot && canChat && !!line.choices?.length && (
+                      <div className="mk-chips mk-ws-choices" role="group">
+                        {line.choices.map(c => (
+                          <button key={c} type="button" className="mk-chip" data-action="choice" disabled={busy}
+                            onClick={() => void send(c)}><bdi>{c}</bdi></button>
+                        ))}
+                      </div>
+                    )}
                   </li>
                 ))}
+                {busy && log[log.length - 1]?.who === 'you' && (
+                  <li data-who="bot" className="mk-typing"><small>{w.assistant}</small><Dots label={w.thinking} /></li>
+                )}
                 <div ref={logEnd} />
               </ol>
             )}
-            {session && !spec && (
+            {session && !canChat && !pending && spec && <p className="mk-note"><Icon name="layers" size={14} />{w.locked}</p>}
+            {canChat && (
               <form className="mk-composer" onSubmit={e => { e.preventDefault(); void send(); }}>
-                <input value={chat} onChange={e => setChat(e.target.value)} dir="auto" placeholder={w.placeholder} aria-label={w.placeholder} />
+                <input value={chat} onChange={e => setChat(e.target.value)} dir="auto" data-section="chat-input"
+                  placeholder={!spec ? w.placeholder : selectedId ? w.editSelected(selectedId) : w.editPlaceholder}
+                  aria-label={!spec ? w.placeholder : w.editPlaceholder} />
                 <button type="submit" className="mk-btn mk-btn-primary mk-btn-sm" data-action="send-chat" disabled={busy || !chat.trim()}
                   aria-label={w.send}><Icon name="arrow" size={18} /><span>{w.send}</span></button>
               </form>
             )}
-            <p role="status" className="mk-ws-note">
-              {note.text}{note.route && <> <code>{note.route}</code></>}
-            </p>
+            <p role="status" className="mk-ws-note">{note.text}</p>
           </div>
           {session && spec && version !== null && !pending && (
             <div className="mk-card mk-legacy">

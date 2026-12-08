@@ -30,7 +30,9 @@ def test_label_routes_without_changing_spec(monkeypatch, label, route):
     body = send(monkeypatch, {'label': label, 'confidence': 0.9, 'model_version': 'test', 'ask_question': False})
     assert body['route'] == route
     assert body['version'] == 1  # nothing is applied on this path
-    assert f'[{label}, 0.90, test]' in body['reply']
+    assert '[' not in body['reply']                  # no debug text for the client; the label is kept with the message
+    said = client.get(f"/sessions/{body['id']}/messages").json()['messages']
+    assert said[-1]['route'] == route and said[-2] == {**said[-2], 'role': 'client', 'text': 'ابي اضيف تتبع الطلب'}
 
 
 def test_low_confidence_asks_one_question(monkeypatch):
@@ -40,4 +42,4 @@ def test_low_confidence_asks_one_question(monkeypatch):
 
 def test_missing_model_is_explicit(monkeypatch):
     body = send(monkeypatch, FileNotFoundError('No change classifier in models/change_clf'))
-    assert body['route'] == 'unrouted' and 'not available' in body['reply']
+    assert body['route'] == 'unrouted' and 'اختر العنصر' in body['reply']     # Arabic message, Arabic answer
