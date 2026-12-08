@@ -91,6 +91,37 @@ await scenario('real estate: brief, impact card, office approval, PDF', 9346, as
   await b.evaluate(`window.print = () => {}`);
   await b.waitFor(`document.querySelector('.mk-print .mk-house-print .mk-elev') && document.querySelector('.mk-board-sources[open]')`, 15000);
   expect(await b.evaluate(`document.querySelectorAll('.mk-print .mk-house-print-plan').length`) === 3, 'the PDF has the front elevation, a plan per floor and every source line open');
+
+  // The office's own pages: it adds a villa to its work, then ends the client's access after approval.
+  const clientAuth = await b.evaluate(`localStorage.getItem('mudrik.auth')`);
+  const officeAuth = (await api('/auth/login', {method: 'POST', body: {email: EMAIL, password: 'villa-office-pass'}})).body;
+  await b.evaluate(`localStorage.setItem('mudrik.auth', ${JSON.stringify(JSON.stringify(officeAuth))})`);
+  await b.goto(BASE + '/company/works');
+  await b.waitFor(`document.querySelector('[data-action=add-work]')`, 15000);
+  await b.click('[data-action=add-work]');
+  await b.waitFor(`document.querySelector('[data-section=work-form] input[name=title]')`);
+  await b.fill('[data-section=work-form] input[name=title]', 'فلة الاختبار');
+  await b.fill('[data-section=work-form] input[name=built]', '520');
+  await b.click('[data-section=work-form] input[name=style][value=najdi]');
+  await b.click('[data-action=save-work]');
+  await b.waitFor(`document.querySelector('[data-section=works] .mk-work[data-style=najdi]')`, 15000);
+  expect(true, 'the office adds a Najdi villa to its work');
+  await b.goto(BASE + `/start/${SLUG}`);
+  await b.waitFor(`document.querySelector('[data-section=studio-works] .mk-work')`, 15000);
+  expect(true, 'clients see the office work on its link page');
+
+  await b.goto(BASE + '/company/clients');
+  await b.waitFor(`document.querySelector('.mk-client [data-action=end-access]')`, 15000);
+  expect(await b.evaluate(`document.querySelector('.mk-client .mk-client-projects li').dataset.status`) === 'approved', 'the client is listed with the approved brief');
+  await b.click('.mk-client [data-action=end-access]');
+  await b.waitFor(`document.querySelector('[data-action=confirm-end]')`);
+  await b.click('[data-action=confirm-end]');
+  await b.waitFor(`document.querySelector('[data-tab=ended] .mk-count')?.textContent === '1'`, 15000);
+  expect(true, 'the office ends the client access after approval');
+  await b.evaluate(`localStorage.setItem('mudrik.auth', ${JSON.stringify(clientAuth)})`);
+  await b.goto(BASE + `/brief?id=${id}`);
+  await b.waitFor(`document.querySelector('[data-section=access-ended]')`, 15000);
+  expect(true, 'the client still sees the brief, marked closed for changes');
 });
 
 function location_brief(search) { return '/brief' + search; }

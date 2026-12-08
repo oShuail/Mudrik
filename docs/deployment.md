@@ -26,11 +26,12 @@
    correct the company's AI context there. The team can still create an accepted company from the command
    line: `python -m scripts.create_studio --name "Riyadh Apps" --slug riyadh-apps --email admin@riyadhapps.sa`
    (add a reviewer with `--add-user --slug riyadh-apps --email pm@riyadhapps.sa --role reviewer`).
-5. **Team test company:** `python -m scripts.seed_dev_studio` creates or refreshes *Mudrik Dev Studio*, a
-   coffee-shop app builder (Starbucks-style ordering, Apple Pay, mada, loyalty, wallet, government
+5. **Team test company:** `python -m scripts.seed_dev_studio` creates or refreshes the team's test studio, shown as
+   *محماس للحلول الرقمية* (an invented name; slug `mudrik-dev`), a coffee-shop app builder in Arabic (Starbucks-style ordering, Apple Pay, mada, loyalty, wallet, government
    integrations) with its AI context filled in. Sign in as `dev@mudrik.studio` / `MudrikDev2026`. Safe to rerun.
 6. **Team test design office (real estate):** `python -m scripts.seed_dev_office` creates or refreshes
-   *Mudrik Dev Office* (villas in Riyadh, design fee 3% of the build cost as a test value). Sign in as
+   the team's test office, shown as *دار العارض للاستشارات الهندسية* (an invented name; villas in Riyadh, six
+   villas of its own work, design fee 3% of the build cost as a test value). Restart the API after a seed. Sign in as
    `office@mudrik.studio` / `MudrikDev2026`; its client link is `/start/mudrik-dev-office`. Design offices can
    also register themselves at `/register-company` (sector: engineering design office) and wait for a Mudrik admin.
 7. **Clients** sign up at `/signup`, or open a company's link `http://localhost:3000/start/<slug>`. On the AI chat

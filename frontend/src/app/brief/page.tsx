@@ -8,6 +8,7 @@ import AppShell from '../../components/platform/AppShell';
 import Icon from '../../components/platform/Icon';
 import {PageHeader} from '../../components/platform/PageParts';
 import NeedsBoard from '../../components/realestate/NeedsBoard';
+import VillaCard from '../../components/company/VillaCard';
 import ProjectGuide from '../../components/platform/ProjectGuide';
 import HouseViewer from '../../components/realestate/house/HouseViewer';
 import {Dots, LoadingBlock, Spinner} from '../../components/platform/Loading';
@@ -94,6 +95,13 @@ function Brief() {
         view.spec ? <a className="mk-btn mk-btn-ghost mk-btn-sm" href={`/brief/print?id=${encodeURIComponent(view.id)}`} target="_blank" rel="noreferrer" data-action="print"><Icon name="doc" size={16} />{b.print}</a> : null
       } />
       {failure && <p className="mk-card mk-error" role="alert">{failure}</p>}
+      {view.access === 'ended' && (
+        <section className="mk-card mk-status-banner" data-tone="rejected" data-section="access-ended">
+          <span className="mk-feature-icon"><Icon name="close" size={22} /></span>
+          <div><h2>{lang === 'ar' ? 'المكتب أغلق الكراسة للتعديل' : 'The office closed this brief for changes'}</h2>
+            <p className="mk-muted">{lang === 'ar' ? 'تقدر تشوفها وتطبعها. للتعديل تواصل مع المكتب.' : 'You can view and print it. Contact the office to change it.'}</p></div>
+        </section>
+      )}
       <ProjectGuide sector="real_estate" state={view.state}
         href={view.state === 'approved' ? `/brief/print?id=${encodeURIComponent(view.id)}` : undefined}
         onAction={view.state === 'approved' ? undefined : () => {
@@ -256,6 +264,15 @@ function Brief() {
                     onChoose={editing && !pending ? d => run(() => chooseDesign(view.id, d, v), 'design') : undefined} />
                 ) : <p className="mk-iso-empty mk-muted">{b.house.empty}</p>}
               </div>
+              {view.office && (view.office_works?.length ?? 0) > 0 && (
+                <div className="mk-card mk-office-works" data-section="office-works">
+                  <h2 className="mk-card-title"><Icon name="layers" size={18} /> {lang === 'ar' ? `من أعمال ${view.office.name}` : `From ${view.office.name}'s work`}</h2>
+                  <p className="mk-muted">{lang === 'ar' ? 'أقرب فلل صممها المكتب لطلبك.' : 'The villas this office designed that are closest to yours.'}</p>
+                  <div className="mk-works-grid mk-works-mini">
+                    {view.office_works!.map(w => <VillaCard key={w.id} work={w} slug={view.office!.slug} />)}
+                  </div>
+                </div>
+              )}
             </>
           ) : (
             <div className="mk-card mk-device-empty"><Icon name="building" size={40} /><p className="mk-muted">{b.welcome}</p></div>

@@ -20,7 +20,8 @@ load_env_file()  # .env in the repo root (DATABASE_URL and secrets for this mach
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from backend.api_models import (AdminIn, CompanyApplyIn, CompanyDecisionIn, ContextIn, DecisionIn, ExpectedVersion, IntakeIn, LoginIn, MessageView, PastProjectIn, PatchIn,
                                 ProfileIn, ProposalDecision, RatesIn, SessionView, SignupIn, SubmitIn, VersionInfo,
@@ -31,6 +32,7 @@ from backend.repository import SqlRepository, UnknownSession, UnknownVersion, Ve
 from backend.schemas import AppSpec, MessageIn, SessionOut
 from backend.rules.impact import scope_options, scope_report
 from backend.services.auth import AccountError, Accounts, AuthError, Forbidden, Principal
+from backend.services.clients import AccessEnded, ClientBook
 from backend.services.company import CatalogImportError, CompanyStore, UnknownCompany, context_text
 from backend.services.export import export_proposal
 from backend.services.proposals import (DecisionInvalid, NotReviewed, SubmissionStore, UnknownSubmission,
@@ -68,6 +70,7 @@ repo = SqlRepository(engine)
 companies = CompanyStore(engine)
 submissions = SubmissionStore(repo, companies, engine)
 accounts = Accounts(engine)
+clients_book = ClientBook(engine)
 llm_factory = get_llm  # replaced in tests; provider chosen by MUDRIK_LLM_PROVIDER
 
 
@@ -111,8 +114,9 @@ def _auth(_: Request, exc: AuthError):
     return JSONResponse(status_code=401, content={'detail': str(exc)}, headers={'WWW-Authenticate': 'Bearer'})
 
 
+@app.exception_handler(AccessEnded)
 @app.exception_handler(Forbidden)
-def _forbidden(_: Request, exc: Forbidden):
+def _forbidden(_: Request, exc: Exception):
     return JSONResponse(status_code=403, content={'detail': str(exc)})
 
 
@@ -137,11 +141,15 @@ def client(authorization: str | None = Header(default=None)) -> Principal:
     return who
 
 
-def owned(sid: str, who: Principal = Depends(client)) -> Principal:
+def owned(sid: str, request: Request, who: Principal = Depends(client)) -> Principal:
     """The project must belong to the signed-in client. Someone else's project answers 404, and so
-    does a real estate brief on the App Maker routes (briefs have their own routes, /briefs)."""
-    if repo.owner(sid)[0] != who.user_id or repo.sector(sid) != 'app_maker':
+    does a real estate brief on the App Maker routes (briefs have their own routes, /briefs). When the
+    company ended this client's access, the client can still read the project but not change it."""
+    client_id, company_id = repo.owner(sid)
+    if client_id != who.user_id or repo.sector(sid) != 'app_maker':
         raise UnknownSession(sid)
+    if request.method != 'GET':
+        clients_book.check(company_id, who.user_id)
     return who
 
 
@@ -167,7 +175,7 @@ def studio_admin(who: Principal = Depends(studio)) -> Principal:
 
 re_router, briefs = make_router(repo=repo, companies=companies, submissions=submissions, engine=engine,
                                 client_dep=client, studio_dep=studio, studio_admin_dep=studio_admin,
-                                unknown_session=UnknownSession)
+                                unknown_session=UnknownSession, clients=clients_book)
 app.include_router(re_router)
 
 
@@ -257,7 +265,7 @@ def apply_company(body: CompanyApplyIn):
 # ---- client projects -------------------------------------------------------------------------------
 @app.get('/me/sessions')
 def my_sessions(who: Principal = Depends(client)):
-    out = []
+    out, ended = [], clients_book.ended_for(who.user_id)
     for s in repo.list_for_client(who.user_id):
         latest = s['versions'][-1] if s['versions'] else None
         sector = s.get('sector', 'app_maker')
@@ -265,7 +273,8 @@ def my_sessions(who: Principal = Depends(client)):
         c = companies.get(s['company_id']) if s.get('company_id') else None
         out.append({'id': s['id'], 'sector': sector, 'state': s['state'].value, 'mode': s['mode'],
                     'created_at': s['created_at'], 'version': latest['version'] if latest else None,
-                    'app_name': name, 'studio': {'slug': c['slug'], 'name': c['name']} if c else None})
+                    'app_name': name, 'studio': {'slug': c['slug'], 'name': c['name']} if c else None,
+                    'access': 'ended' if s.get('company_id') in ended else 'active'})
     return out
 
 
@@ -280,6 +289,7 @@ def create_session(body: IntakeIn | None = None, who: Principal = Depends(client
     if os.getenv('MUDRIK_ENABLE_FIXTURE') != '1':
         raise HTTPException(404, 'Not found')
     company_id = _studio_id(body.studio) if body else next((c for c in companies.ids() if companies.is_open(companies.get(c))), None)
+    clients_book.check(company_id, who.user_id)
     s = repo.create(load_fixture_spec(), mode='fixture', client_id=who.user_id, company_id=company_id)
     return SessionOut(id=s['id'], state=s['state'].value, spec=s['versions'][-1]['spec'], mode='fixture')
 
@@ -290,6 +300,7 @@ def create_intake_session(body: IntakeIn, who: Principal = Depends(client)):
     c = companies.by_slug(body.studio, open_only=True)
     if c['sector'] != 'app_maker':
         raise HTTPException(422, 'This company is a design office: start a villa brief instead (POST /briefs)')
+    clients_book.check(c['id'], who.user_id)
     s = repo.create(None, mode='live', client_id=who.user_id, company_id=c['id'])
     return session_view(s['id'])
 
@@ -503,6 +514,93 @@ def add_past_project(body: PastProjectIn, who: Principal = Depends(studio_admin)
 @app.delete('/company/past-projects/{project_id}', status_code=204)
 def remove_past_project(project_id: str, who: Principal = Depends(studio_admin)):
     companies.remove_past_project(who.company_id, project_id)
+
+
+# ---- the company's clients and its own work ------------------------------------------------------------
+class AccessIn(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    access: Literal['active', 'ended']
+    note: str = Field('', max_length=500)
+
+
+@app.get('/company/clients')
+def company_clients(who: Principal = Depends(studio)):
+    return clients_book.clients(who.company_id)
+
+
+@app.post('/company/clients/{client_id}/access')
+def client_access(client_id: str, body: AccessIn, who: Principal = Depends(studio_admin)):
+    """End a client's access when the work is done (the client keeps read-only access to the projects), or
+    give it back."""
+    try:
+        return clients_book.set_access(who.company_id, client_id, body.access, body.note, who.email)
+    except KeyError:
+        raise HTTPException(404, 'No client with a project at this company') from None
+
+
+def _public_works(c: dict) -> list[dict]:
+    if c['sector'] == 'real_estate':
+        return [{k: v for k, v in w.items() if k != 'demo_data'} for w in clients_book.works(c['id'])]
+    return [{'id': p['id'], 'title': p['title'], 'category': p['category'], 'description': p['description'],
+             'platforms': p['platforms'], 'duration_weeks': p.get('duration_weeks'), 'features': len(p['features'])}
+            for p in c['past_projects']]
+
+
+@app.get('/studios/{slug}/works')
+def studio_works(slug: str):
+    """A company's own work for its start page: villas for a design office, past apps for a studio."""
+    return _public_works(companies.by_slug(slug, open_only=True))
+
+
+@app.get('/studios/{slug}/works/{work_id}/image')
+def studio_work_image(slug: str, work_id: str):
+    c = companies.by_slug(slug, open_only=True)
+    try:
+        data, kind = clients_book.image(c['id'], work_id)
+    except KeyError:
+        raise HTTPException(404, 'No photo') from None
+    return Response(content=data, media_type=kind, headers={'Cache-Control': 'public, max-age=300'})
+
+
+@app.get('/company/works')
+def company_works(who: Principal = Depends(studio)):
+    return clients_book.works(who.company_id)
+
+
+@app.post('/company/works', status_code=201)
+def add_work(body: dict, who: Principal = Depends(studio_admin)):
+    try:
+        return clients_book.save_work(who.company_id, body)
+    except (ValueError, ValidationError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.post('/company/works/{work_id}')
+def edit_work(work_id: str, body: dict, who: Principal = Depends(studio_admin)):
+    try:
+        return clients_book.save_work(who.company_id, body, work_id)
+    except KeyError:
+        raise HTTPException(404, 'No such work') from None
+    except (ValueError, ValidationError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.delete('/company/works/{work_id}', status_code=204)
+def remove_work(work_id: str, who: Principal = Depends(studio_admin)):
+    try:
+        clients_book.remove_work(who.company_id, work_id)
+    except KeyError:
+        raise HTTPException(404, 'No such work') from None
+
+
+@app.post('/company/works/{work_id}/image', status_code=204)
+def work_image(work_id: str, file: UploadFile = File(), who: Principal = Depends(studio_admin)):
+    try:
+        clients_book.set_image(who.company_id, work_id, file.file.read(3_000_001), file.content_type or '')
+    except KeyError:
+        raise HTTPException(404, 'No such work') from None
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @app.get('/company/submissions')

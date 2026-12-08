@@ -70,7 +70,9 @@ function Projects() {
           <ul className="mk-project-grid">
             {shown.map(r => {
               const sector = r.sector === 'real_estate' ? 'real_estate' : 'app_maker';
-              const next = nextFor(lang, sector, r.state);
+              const closed = r.access === 'ended';
+              const next = closed ? {title: lang === 'ar' ? 'أغلقت الشركة المشروع للتعديل: تقدر تشوفه فقط' : 'The company closed this project for changes: view only', tone: 'done' as const}
+                : nextFor(lang, sector, r.state);
               const href = sector === 'real_estate' ? BRIEF_PAGE(r.id) : r.version ? '/workspace' : '/workspace';
               return (
                 <li key={r.id} className="mk-card mk-project" data-current={r.id === current} data-sector={sector}>
@@ -78,6 +80,7 @@ function Projects() {
                     <span className="mk-project-kind"><Icon name={sector === 'real_estate' ? 'building' : 'phone'} size={20} /></span>
                     <StateBadge state={r.state} />
                     {r.id === current && <span className="mk-badge mk-badge-current">{p.projects.current}</span>}
+                    {closed && <span className="mk-badge mk-badge-closed">{lang === 'ar' ? 'مغلق' : 'Closed'}</span>}
                   </div>
                   <div className="mk-project-body">
                     <h2><bdi>{r.app_name || p.projects.unnamed}</bdi></h2>

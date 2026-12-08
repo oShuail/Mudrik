@@ -19,6 +19,7 @@ from backend.real_estate import edits, intake
 from backend.real_estate.brief_schemas import BriefSpec, Upload
 from backend.real_estate.data import load
 from backend.repository import VersionConflict, _now
+from backend.services.clients import main_style, similar_works
 from backend.state_machine import LOCKED, State, TransitionError
 
 MAX_UPLOAD = 5 * 1024 * 1024
@@ -40,8 +41,12 @@ def _fmt(n) -> str:
 
 
 class BriefService:
-    def __init__(self, repo, companies, submissions, engine) -> None:
+    def __init__(self, repo, companies, submissions, engine, clients=None) -> None:
         self.repo, self.companies, self.submissions, self.engine = repo, companies, submissions, engine
+        self.clients = clients  # ClientBook: the office's own villas (portfolio) and client access
+
+    def _works(self, company_id: str | None) -> list[dict]:
+        return self.clients.works(company_id) if (self.clients and company_id) else []
 
     # ---- helpers --------------------------------------------------------------------------------------
     def _fee(self, sid: str) -> dict | None:
@@ -86,7 +91,20 @@ class BriefService:
                 'versions': [{k: v for k, v in e.items() if k != 'spec'} for e in s['versions']],
                 'office': {'slug': c['slug'], 'name': c['name'], 'summary': c['context']['summary'],
                            'design_fee': c['settings']['design_fee']} if c else None,
+                'office_works': self._similar(s.get('company_id'), spec),
+                'access': self.clients.access(s.get('company_id'), s.get('client_id')) if self.clients else 'active',
                 'preview': self.preview_status(sid, s), 'submission': client_view(self.submissions.for_session(sid))}
+
+    def _similar(self, company_id: str | None, spec: BriefSpec | None) -> list[dict]:
+        """Up to three of the office's own villas closest to this brief (same look, area, floors)."""
+        works = self._works(company_id)
+        if not works:
+            return []
+        if spec is None:
+            return works[:3]
+        b = board_mod.compute(spec, None)
+        above = [f for f in spec.floors if f.key in ('ground', 'first', 'upper_annex')]
+        return similar_works(works, spec.style.design, b.get('total_m2'), len(above) or None)
 
     # ---- start ------------------------------------------------------------------------------------------
     def start(self, client_id: str, company_id: str) -> dict:
@@ -142,6 +160,10 @@ class BriefService:
             self.repo.add_message(sid, 'assistant', intake.question_text(ask, lang), asked=ask, round=rounds + 1)
             return
         spec = intake.build(draft, load(), lang)
+        # The look: what the client asked for, else the look the office designs most, else modern.
+        design = next(iter(draft.get('style_tags') or []), None) or main_style(self._works(s.get('company_id')))
+        if design and design != spec.style.design:
+            spec = spec.model_copy(update={'style': spec.style.model_copy(update={'design': design})})
         if s['state'] == State.INTAKE:
             self.repo.set_state(sid, State.CLARIFYING)
         self.repo.set_state(sid, State.GENERATING)

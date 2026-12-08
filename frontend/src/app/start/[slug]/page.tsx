@@ -13,6 +13,9 @@ import {PICKED_STUDIO, openProject} from '../../../lib/projects';
 import {useShellLang} from '../../../lib/usePlatformLang';
 import {LoadingBlock} from '../../../components/platform/Loading';
 import {GUIDE_TEXT} from '../../../lib/guideText';
+import {COMPANY_TEXT} from '../../../lib/companyText';
+import VillaCard from '../../../components/company/VillaCard';
+import {getPublicWorks, type PublicWork, type VillaWork} from '../../../lib/studio';
 
 function Start() {
   const {a, lang} = useShellLang();
@@ -22,6 +25,8 @@ function Start() {
   const [studio, setStudio] = useState<Studio | null | 'missing'>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [works, setWorks] = useState<PublicWork[]>([]);
+  useEffect(() => { getPublicWorks(slug).then(setWorks).catch(() => setWorks([])); }, [slug]);
 
   useEffect(() => {
     getStudio(slug).then(s => { setStudio(s); window.localStorage.setItem(PICKED_STUDIO, s.slug); })
@@ -72,6 +77,28 @@ function Start() {
         {kind !== 'real_estate' && <p className="mk-note"><Icon name="chat" size={14} />{a.chatOnHold}</p>}
         {error && <p className="mk-login-warn" role="alert">{error}</p>}
       </section>
+      {works.length > 0 && (
+        <section className="mk-start-works" data-section="studio-works">
+          <h2 className="mk-section-title">{COMPANY_TEXT[lang].pages.works.title}</h2>
+          <div className="mk-works-grid">
+            {works.slice(0, 6).map(w => ('style' in w
+              ? <VillaCard key={w.id} work={w as VillaWork} slug={studio.slug} />
+              : (
+                <article key={w.id} className="mk-card mk-work mk-app-work">
+                  <div className="mk-app-work-head">
+                    <span className="mk-feature-icon"><Icon name="phone" size={20} /></span>
+                    <div><h3><bdi>{w.title}</bdi></h3>
+                      <p className="mk-muted"><bdi dir="ltr">{w.platforms.join(' · ')}</bdi></p></div>
+                  </div>
+                  <ul className="mk-work-facts">
+                    <li>{COMPANY_TEXT[lang].works.featuresN(w.features)}</li>
+                    {w.duration_weeks && <li>{COMPANY_TEXT[lang].works.weeksN(w.duration_weeks)}</li>}
+                  </ul>
+                </article>
+              )))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

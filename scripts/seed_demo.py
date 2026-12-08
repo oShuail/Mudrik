@@ -237,7 +237,7 @@ def seed_db() -> int:
                 past = [PastProject.model_validate({'id': i, 'title': t, 'category': c, 'description': t, 'features': f,
                                                     'platforms': ['ios', 'android'], 'actual_hours': h,
                                                     'duration_weeks': w, 'demo_data': True}).model_dump()
-                        for i, t, c, f, h, w in food.PAST if c == 'ordering']
+                        for i, t, c, _d, f, h, w in food.PAST if c == 'ordering']
                 assert all(x in known for pr in past for x in pr['features'])
                 conn.execute(delete(db.past_projects).where(db.past_projects.c.company_id == slug))
                 for i, pr in enumerate(past):

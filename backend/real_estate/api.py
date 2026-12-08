@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -61,13 +61,17 @@ class OfficeSettingsIn(_In):
     services: str = Field('', max_length=1000)
 
 
-def make_router(*, repo, companies, submissions, engine, client_dep, studio_dep, studio_admin_dep, unknown_session):
-    svc = BriefService(repo, companies, submissions, engine)
+def make_router(*, repo, companies, submissions, engine, client_dep, studio_dep, studio_admin_dep, unknown_session,
+                clients=None):
+    svc = BriefService(repo, companies, submissions, engine, clients)
     r = APIRouter()
 
-    def owned_brief(sid: str, who=Depends(client_dep)):
-        if repo.owner(sid)[0] != who.user_id or repo.sector(sid) != 'real_estate':
+    def owned_brief(sid: str, request: Request, who=Depends(client_dep)):
+        client_id, company_id = repo.owner(sid)
+        if client_id != who.user_id or repo.sector(sid) != 'real_estate':
             raise unknown_session(sid)
+        if clients and request.method != 'GET':
+            clients.check(company_id, who.user_id)  # the office ended this client's access: view only
         return who
 
     def need_data():
@@ -86,6 +90,8 @@ def make_router(*, repo, companies, submissions, engine, client_dep, studio_dep,
         c = companies.by_slug(body.studio, open_only=True)
         if c['sector'] != 'real_estate':
             raise HTTPException(422, 'This company builds apps; start an app project instead')
+        if clients:
+            clients.check(c['id'], who.user_id)
         return svc.start(who.user_id, c['id'])
 
     @r.get('/briefs/{sid}')

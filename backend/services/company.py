@@ -171,6 +171,9 @@ def context_text(company: dict) -> str:
         parts.append('Does not build:\n' + '\n'.join(f'- {x}' for x in ctx['cannot_do']))
     if ctx.get('notes'):
         parts.append(f"Notes: {ctx['notes']}")
+    past = [p for p in company.get('past_projects') or [] if p.get('title')][:8]
+    if past:  # the studio's own work, so the chat can say "like the X app we built"
+        parts.append('Past work:\n' + '\n'.join(f"- {p['title']} ({p['category']}, {len(p['features'])} features)" for p in past))
     return '\n'.join(parts)
 
 

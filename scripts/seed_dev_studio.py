@@ -1,7 +1,9 @@
-"""Create or refresh "Mudrik Dev Studio": the team's development company for testing Mudrik. It
-builds complete coffee-shop and restaurant ordering apps (like Starbucks) from zero, with Apple Pay and
-Saudi government integrations, and says in its AI context what it does not build. All hours and past
-projects are the team's own estimates for testing (labelled), not a real company's prices.
+"""Create or refresh the team's test app studio, shown as "محماس للحلول الرقمية" (an invented name,
+not a real company). It builds complete coffee-shop and restaurant ordering apps from zero, with Apple
+Pay and Saudi government integrations, and says in its AI context what it does not build. Everything
+reads in Arabic like a real Saudi studio, so the team can test the client and company flows as they
+will look; all hours and past projects are the team's own estimates (demo_data in the database), not a
+real company's prices. The slug stays mudrik-dev so links and tests keep working.
 
 Run from the repo root (uses DATABASE_URL from .env, like the API). Safe to run again: it updates the
 catalog, context and past projects in place and keeps everything else.
@@ -28,10 +30,12 @@ from backend.db.schema import make_engine  # noqa: E402
 from backend.schemas import CatalogRow, PastProject  # noqa: E402
 from backend.services.auth import AccountError, Accounts  # noqa: E402
 from backend.services.company import CompanyStore  # noqa: E402
+from scripts.dev_catalog_ar import AR, NOTES  # noqa: E402
 
-SLUG, NAME = 'mudrik-dev', 'Mudrik Dev Studio'
+SLUG, NAME = 'mudrik-dev', 'محماس للحلول الرقمية'
+ADMIN_NAME = 'سارة القحطاني'  # invented
 DEV_EMAIL, DEV_PASSWORD = 'dev@mudrik.studio', 'MudrikDev2026'  # test account, see the docstring
-NOTE = 'Team estimate for testing'
+NOTE = ''
 IOS_ANDROID = ['ios', 'android']
 ALL = ['ios', 'android', 'web']
 
@@ -129,54 +133,57 @@ ADDITIONS = [
 ]
 
 CONTEXT = {
-    'summary': ('Mudrik Dev Studio builds complete customer apps for coffee shops and restaurants from zero, like '
-                'the Starbucks app: menu with drink customization, order ahead for pickup, curbside or delivery, '
-                'Apple Pay, mada and STC Pay, wallet and gift cards, loyalty tiers, and the branch staff and owner '
-                'dashboards behind them. iOS, Android and a web admin, Arabic first with English. We also build '
-                'Saudi government-style service apps with Nafath sign-in. This is the Mudrik team\'s test company.'),
+    'summary': ('محماس للحلول الرقمية استوديو سعودي في الرياض، نبني تطبيقات المقاهي والمطاعم كاملة من الصفر: منيو '
+                'بتخصيص المشروب، طلب مسبق واستلام من الفرع أو السيارة أو توصيل، Apple Pay ومدى وSTC Pay، محفظة '
+                'وبطاقات إهداء، مستويات ولاء، ولوحات الفروع والمالك خلفها. iOS وAndroid ولوحة ويب، عربي أولاً مع '
+                'الإنجليزي. ونبني تطبيقات خدمات حكومية بدخول نفاذ.'),
     'can_do': [
-        'Coffee shop, bakery, juice bar and restaurant ordering apps, single branch or many branches',
-        'Drink and meal customization with prices per option (size, milk, extra shot, syrups, notes)',
-        'Order ahead with a pickup time, curbside or drive-thru pickup, dine-in table QR ordering',
-        'Delivery with our own driver app, or through HungerStation, Jahez or ToYou (client\'s agreements)',
-        'Apple Pay, mada, STC Pay, Tabby and Tamara through a Saudi payment gateway (HyperPay, Moyasar or Tap)',
-        'App wallet top-up, digital gift cards, coffee subscriptions',
-        'Loyalty points, stamps, tiers, birthday rewards and an Apple Wallet loyalty card',
-        'Push notifications, branch finder with hours and busy level, nutrition and allergens',
-        'Branch staff order screen, owner dashboard for menu, offers, branches and sales reports',
-        'Foodics POS integration (client\'s Foodics account)',
-        'Saudi government integrations: Nafath, National Address, ZATCA e-invoicing, SADAD, Wathq, e-signature',
-        'Government e-service apps following DGA design standards, PDPL privacy consent',
-        'Arabic and English, right-to-left first, dark mode',
+        'تطبيقات المقاهي والمخابز ومحلات العصير والمطاعم، فرع واحد أو فروع كثيرة',
+        'تخصيص المشروب والوجبة بسعر لكل خيار (الحجم، الحليب، شوت إضافي، السيرب، ملاحظات)',
+        'الطلب المسبق بوقت استلام، الاستلام من السيارة، الطلب من الطاولة بكود QR',
+        'التوصيل بمندوبينا أو عبر هنقرستيشن وجاهز وتويو (باتفاقيات العميل)',
+        'Apple Pay ومدى وSTC Pay وتابي وتمارا عبر بوابة دفع سعودية (هايبرباي أو ميسر أو تاب)',
+        'شحن المحفظة، بطاقات الإهداء، اشتراكات القهوة',
+        'نقاط وأختام ومستويات ولاء وهدية الميلاد وبطاقة ولاء في Apple Wallet',
+        'الإشعارات، أقرب فرع بأوقاته وزحمته، السعرات ومسببات الحساسية',
+        'شاشة طلبات للباريستا، لوحة المالك للمنيو والعروض والفروع وتقارير المبيعات',
+        'الربط مع فودكس (حساب العميل)',
+        'التكاملات الحكومية: نفاذ، العنوان الوطني، الفوترة الإلكترونية، سداد، واثق، التوقيع الإلكتروني',
+        'تطبيقات خدمات حكومية حسب معايير هيئة الحكومة الرقمية، وموافقة الخصوصية حسب نظام حماية البيانات',
+        'عربي وإنجليزي، من اليمين أولاً، ووضع داكن',
     ],
     'cannot_do': [
-        'Multi-seller marketplaces (many independent vendors in one app with seller payouts)',
-        'Booking apps for salons, clinics or classes, and real estate listing apps',
-        'Social networks, video streaming, games, AR or VR',
-        'Hardware: POS terminals, receipt printers or kiosks (we integrate with the client\'s existing ones)',
-        'Crypto payments or payment gateways outside Saudi Arabia',
-        'Hosting the client\'s app for free: hosting is quoted separately',
+        'منصات متعددة البائعين (متاجر مستقلة كثيرة في تطبيق واحد مع تحويلات للبائعين)',
+        'تطبيقات الحجوزات للصالونات والعيادات والدورات، وتطبيقات العقار',
+        'الشبكات الاجتماعية، بث الفيديو، الألعاب، الواقع المعزز أو الافتراضي',
+        'الأجهزة: نقاط البيع والطابعات والأكشاك (نربط مع الموجود عند العميل)',
+        'الدفع بالعملات الرقمية أو بوابات دفع خارج السعودية',
+        'الاستضافة مجاناً: الاستضافة لها عرض سعر منفصل',
     ],
-    'notes': ('Payment features need the client\'s merchant account with a Saudi payment gateway; Apple Pay also '
-              'needs their Apple merchant ID. Government integrations need the client\'s own subscriptions. '
-              'Typical project: 6 to 14 weeks.'),
+    'notes': ('مزايا الدفع تحتاج حساب تاجر للعميل عند بوابة دفع سعودية، وApple Pay يحتاج معرف تاجر Apple. '
+              'التكاملات الحكومية تحتاج اشتراكات العميل نفسه. مدة المشروع المعتادة من 6 إلى 14 أسبوع.'),
 }
 
-PAST = [
-    ('cof-multi-branch', 'Specialty coffee chain app (12 branches)', 'ordering',
+PAST = [  # id, title, category, description, features, hours, weeks (team estimates)
+    ('cof-multi-branch', 'تطبيق سلسلة قهوة مختصة (12 فرع)', 'ordering',
+     'طلب مسبق وتخصيص المشروب ومحفظة ومستويات ولاء، مع شاشة للباريستا ولوحة للمالك وتقارير لكل فرع.',
      ['phone_otp_login', 'menu_catalog', 'drink_customization', 'cart', 'checkout_pickup', 'order_ahead_time',
       'apple_pay', 'mada_payment', 'wallet_topup', 'loyalty_tiers', 'branch_locator', 'staff_order_dashboard',
       'menu_management', 'sales_reports'], 1450, 16),
-    ('cof-single', 'Neighborhood coffee shop app', 'ordering',
+    ('cof-single', 'تطبيق مقهى حي', 'ordering',
+     'مقهى بفرع واحد: منيو وتخصيص وطلب للاستلام وبطاقة أختام وإشعار إذا جهز الطلب.',
      ['phone_otp_login', 'menu_catalog', 'drink_customization', 'cart', 'checkout_pickup', 'apple_pay',
       'loyalty_stamps', 'order_ready_alerts'], 420, 8),
-    ('cof-drive-thru', 'Drive-thru coffee with curbside pickup', 'ordering',
+    ('cof-drive-thru', 'قهوة درايف ثرو مع الاستلام من السيارة', 'ordering',
+     'العميل يطلب ويقول وصلت، والطلب يدخل نقطة البيع في فودكس مباشرة، مع بطاقات إهداء.',
      ['menu_catalog', 'cart', 'checkout_pickup', 'curbside_drive_thru', 'apple_pay', 'mada_payment',
       'gift_cards', 'pos_integration_foodics'], 780, 11),
-    ('rest-delivery', 'Burger restaurant with delivery', 'ordering',
+    ('rest-delivery', 'مطعم برجر مع توصيل', 'ordering',
+     'توصيل بمندوبي المطعم وتتبع على الخريطة والعنوان الوطني وفواتير إلكترونية.',
      ['menu_catalog', 'product_options', 'cart', 'checkout_delivery', 'national_address', 'driver_app',
       'order_tracking_live_map', 'apple_pay', 'zatca_einvoice'], 1180, 14),
-    ('gov-permits', 'Municipal permits app', 'booking',
+    ('gov-permits', 'تطبيق تصاريح بلدية', 'booking',
+     'طلب التصريح ومتابعته بدخول نفاذ والدفع عبر سداد، حسب معايير هيئة الحكومة الرقمية.',
      ['nafath_verification', 'gov_service_requests', 'national_address', 'sadad_payment', 'dga_design_standards',
       'push_notifications'], 1100, 18),
 ]
@@ -194,14 +201,17 @@ def main(argv=None) -> int:
     if created:
         companies.create_company(NAME, SLUG, 'app_maker', status='approved')
     sample = {r['id']: r for r in CompanyStore._sample_catalog()}
-    catalog = [CatalogRow.model_validate({**r, **OVERRIDES.get(r['id'], {})}).model_dump() for r in sample.values()]
-    catalog += [CatalogRow.model_validate(r).model_dump() for r in ADDITIONS]
+    def arabic(r):  # the studio's own words: Arabic name, description and notes
+        name, desc = AR.get(r['id'], (r['name'], r['description']))
+        return {**r, 'name': name, 'description': desc, 'notes': NOTES.get(r['id'], '' if r['id'] in AR else r['notes'])}
+    catalog = [CatalogRow.model_validate(arabic({**r, **OVERRIDES.get(r['id'], {})})).model_dump() for r in sample.values()]
+    catalog += [CatalogRow.model_validate(arabic(r)).model_dump() for r in ADDITIONS]
     known = {r['id'] for r in catalog}
     missing = {d for r in catalog for d in r['requires'] if d not in known}
     assert not missing, missing
-    projects = [PastProject.model_validate({'id': i, 'title': t, 'category': c, 'description': t, 'features': f,
+    projects = [PastProject.model_validate({'id': i, 'title': t, 'category': c, 'description': d, 'features': f,
                                             'platforms': ['ios', 'android'], 'actual_hours': h, 'duration_weeks': w,
-                                            'demo_data': True}).model_dump() for i, t, c, f, h, w in PAST]
+                                            'demo_data': True}).model_dump() for i, t, c, d, f, h, w in PAST]
     assert all(x in known for pr in projects for x in pr['features'])
     with engine.begin() as conn:
         CompanyStore._write_catalog(conn, SLUG, catalog)
@@ -210,12 +220,15 @@ def main(argv=None) -> int:
             conn.execute(insert(db.past_projects).values(company_id=SLUG, id=pr['id'], position=i, project=pr))
         conn.execute(update(db.companies).where(db.companies.c.id == SLUG).values(
             name=NAME, sector='app_maker', sectors=['app_maker'], status='approved',
-            catalog_source='Mudrik Dev Studio catalog: team test data (coffee shop ordering apps, Apple Pay, government integrations)'))
+            profile={**companies.get(SLUG)['profile'], 'name': NAME},
+            catalog_source='كتالوج محماس: تطبيقات المقاهي والمطاعم، المدفوعات، والتكاملات الحكومية'))
+        conn.execute(update(db.users).where(db.users.c.company_id == SLUG, db.users.c.role == 'admin',
+                                            db.users.c.email == args.email.lower()).values(name=ADMIN_NAME))
     companies.set_context(SLUG, CONTEXT)
     have = {u['email'] for u in accounts.list_users(company_id=SLUG)}
     if args.email.lower() not in have:
         try:
-            accounts.create_user(args.email, args.password, 'admin', name='Dev studio admin', company_id=SLUG)
+            accounts.create_user(args.email, args.password, 'admin', name=ADMIN_NAME, company_id=SLUG)
         except AccountError as exc:
             sys.exit(f'{exc} (that email belongs to another account)')
         login = f'Sign in: {args.email} / {args.password}'
@@ -223,7 +236,7 @@ def main(argv=None) -> int:
         login = f'Sign in: {args.email} (existing account, password unchanged)'
     print(f"{NAME} {'created' if created else 'updated'}: {len(catalog)} catalog features "
           f"({len(ADDITIONS)} coffee-shop and government additions), {len(projects)} past projects, AI context set. "
-          f'{login}. Database: {engine.dialect.name}. Client link: http://localhost:3000/start/{SLUG}')
+          f'{login}. Database: {engine.dialect.name}. Restart the API to see the changes. Client link: http://localhost:3000/start/{SLUG}')
     return 0
 
 

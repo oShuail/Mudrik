@@ -36,6 +36,8 @@ await scenario('platform: register, pending, AI context, Mudrik accepts', 9345, 
   const studios = async () => (await api('/studios')).body.map(s => s.slug);
   expect(!(await studios()).includes(SLUG), 'clients cannot see a pending company');
 
+  expect(await b.evaluate(`[...document.querySelectorAll('.mk-nav a')].map(x => x.getAttribute('href')).join(' ')`).then(h => ['/company/clients', '/company/works', '/company/ai', '/company/pricing', '/company/link'].every(x => h.includes(x))), 'the company menu has clients, work, AI, pricing and the link');
+  await b.goto(BASE + '/company/ai');
   await b.waitFor(`document.querySelector('[data-section=ai-context] textarea[name=summary]')`);
   await b.fill('[data-section=ai-context] textarea[name=summary]', 'We build coffee shop apps like Starbucks');
   await b.fill('[data-section=ai-context] textarea[name=can_do]', 'Apple Pay\nLoyalty tiers');
@@ -68,9 +70,9 @@ await scenario('platform: register, pending, AI context, Mudrik accepts', 9345, 
   // The company sends its client link; a client opens it signed out, signs in and starts a project with it
   const owner = (await api('/auth/login', {method: 'POST', body: {email: EMAIL, password: 'brew-owner-pass'}})).body;
   await b.evaluate(`localStorage.clear(); localStorage.setItem('mudrik.auth', ${JSON.stringify(JSON.stringify(owner))})`);
-  await b.goto(BASE + '/company');
+  await b.goto(BASE + '/company/link');
   await b.waitFor(`document.querySelector('[data-section=client-link] input')?.value.endsWith('/start/${SLUG}')`);
-  expect(true, 'the company dashboard shows its client link at the top');
+  expect(true, 'the client link page shows the company link');
   const link = await b.evaluate(`document.querySelector('[data-section=client-link] input').value`);
   await b.evaluate(`localStorage.clear()`);
   await b.goto(link);

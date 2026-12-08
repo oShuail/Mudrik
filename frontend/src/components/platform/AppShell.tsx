@@ -22,7 +22,14 @@ const CLIENT_NAV: {key: NavKey; icon: string; href: string | null}[] = [
   {key: 'versions', icon: 'history', href: '/versions'},
   {key: 'proposal', icon: 'doc', href: '/proposal'},
 ];
-const STUDIO_NAV: typeof CLIENT_NAV = [{key: 'company', icon: 'dashboard', href: '/company'}];
+const STUDIO_NAV: typeof CLIENT_NAV = [
+  {key: 'company', icon: 'dashboard', href: '/company'},
+  {key: 'companyClients', icon: 'user', href: '/company/clients'},
+  {key: 'companyWorks', icon: 'layers', href: '/company/works'},
+  {key: 'companyAi', icon: 'spark', href: '/company/ai'},
+  {key: 'companyPricing', icon: 'gauge', href: '/company/pricing'},
+  {key: 'companyLink', icon: 'arrow', href: '/company/link'},
+];
 const MUDRIK_NAV: typeof CLIENT_NAV = [{key: 'admin', icon: 'gauge', href: '/admin'}];
 const STUDIO_HIDDEN = new Set<NavKey>(['projects', 'chat', 'preview', 'editor', 'versions', 'proposal']);
 const PROJECT_PAGES = new Set<NavKey>(['chat', 'preview', 'editor', 'versions', 'proposal']);
@@ -97,7 +104,7 @@ export default function AppShell({active, requires, children}: {active: NavKey; 
           <ul>{CLIENT_NAV.filter(n => !PROJECT_PAGES.has(n.key) && !((isStudio(user) || isMudrik(user)) && STUDIO_HIDDEN.has(n.key))).map(item)}</ul>
           {!(isStudio(user) || isMudrik(user)) && <><p className="mk-nav-group">{GUIDE_TEXT[lang].navProject}</p>
             <ul>{CLIENT_NAV.filter(n => PROJECT_PAGES.has(n.key)).map(item)}</ul></>}
-          {(!user || isStudio(user)) && <><p className="mk-nav-group">{t.companyGroup}</p><ul>{STUDIO_NAV.map(item)}</ul></>}
+          {(!user || isStudio(user)) && <><p className="mk-nav-group">{t.companyGroup}</p><ul>{STUDIO_NAV.filter(n => (user && isStudio(user)) || n.key === 'company').map(item)}</ul></>}
           {isMudrik(user) && <><p className="mk-nav-group">{t.mudrikGroup}</p><ul>{MUDRIK_NAV.map(item)}</ul></>}
           <ul className="mk-nav-foot">{FOOT_NAV.map(item)}</ul>
         </nav>

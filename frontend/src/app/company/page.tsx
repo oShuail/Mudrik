@@ -6,22 +6,20 @@
 // reason. Onboarding: catalog CSV import, hourly rates, past projects, settings and what the studio
 // builds for the AI chat. A company has one sector; a new company is "pending" until a Mudrik admin
 // accepts it (it can set up meanwhile, and clients cannot see it).
-import {useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
+import {useCallback, useEffect, useRef, useState, type FormEvent} from 'react';
 import AppShell from '../../components/platform/AppShell';
 import Icon from '../../components/platform/Icon';
 import PhonePreview from '../../components/platform/PhonePreview';
-import ContextEditor from '../../components/platform/ContextEditor';
 import SetupGuide, {type SetupStep} from '../../components/platform/SetupGuide';
 import FeatureList from '../../components/platform/FeatureList';
 import {GUIDE_TEXT} from '../../lib/guideText';
+import {COMPANY_TEXT} from '../../lib/companyText';
 import OfficeReview from '../../components/realestate/OfficeReview';
-import OfficeSettings from '../../components/realestate/OfficeSettings';
 import {PageHeader, appName} from '../../components/platform/PageParts';
 import {ApiError} from '../../lib/api';
 import {fitTone, num} from '../../lib/scope';
 import {
-  addPastProject, decide, downloadExport, getInbox, getProfile, getSubmission, importCatalog, removePastProject,
-  saveContext, saveProfile, saveRates, startReview, type CompanyProfile, type DecisionBody, type InboxRow, type NewComment,
+  decide, downloadExport, getClients, getInbox, getProfile, getSubmission, getWorks, startReview, type CompanyProfile, type DecisionBody, type InboxRow, type NewComment,
   type Submission,
 } from '../../lib/studio';
 import {useUser} from '../../lib/auth';
@@ -242,178 +240,6 @@ function Review({id, onChanged}: {id: string; onChanged: () => void}) {
   );
 }
 
-function Onboarding({profile, reload}: {profile: CompanyProfile; reload: () => void}) {
-  const {f, a, lang} = useShellLang();
-  const c = f.company;
-  const admin = profile.role === 'admin';
-  const [msg, setMsg] = useState<{ok: boolean; text: string} | null>(null);
-  const [rates, setRates] = useState(profile.rates.map(x => ({...x, hourly_rate_sar: String(x.hourly_rate_sar)})));
-  const [prof, setProf] = useState({min: String(profile.profile.minimum_project_sar), from: String(profile.profile.typical_timeline_weeks[0]), to: String(profile.profile.typical_timeline_weeks[1])});
-  useEffect(() => { setRates(profile.rates.map(x => ({...x, hourly_rate_sar: String(x.hourly_rate_sar)}))); }, [profile.rates]);
-
-  const run = async (work: () => Promise<unknown>, ok: string) => {
-    try { await work(); setMsg({ok: true, text: ok}); reload(); }
-    catch (e) { setMsg({ok: false, text: errorText(e)}); }
-  };
-  const upload = (file: File | undefined) => file && run(async () => {
-    const r = await importCatalog(file); setMsg({ok: true, text: c.importDone(r.imported)});
-  }, c.importDone(0)).then(() => undefined);
-  const save = (e: FormEvent) => { e.preventDefault(); void run(() => saveRates(rates.map(x => ({role: x.role, hourly_rate_sar: Number(x.hourly_rate_sar)}))), c.ratesSaved); };
-  const saveProf = (e: FormEvent) => {
-    e.preventDefault();
-    void run(() => saveProfile({minimum_project_sar: Number(prof.min), typical_timeline_weeks: [Number(prof.from), Number(prof.to)]}), a.saved);
-  };
-  const addProject = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const d = new FormData(e.currentTarget), form = e.currentTarget;
-    const title = String(d.get('title')).trim();
-    const id = `p-${Date.now().toString(36)}`;
-    void run(async () => {
-      await addPastProject({
-        id, title, category: String(d.get('category')),
-        features: String(d.get('features')).split(',').map(x => x.trim()).filter(Boolean),
-        platforms: d.getAll('platforms').map(String),
-        actual_hours: d.get('hours') ? Number(d.get('hours')) : null,
-        duration_weeks: d.get('weeks') ? Number(d.get('weeks')) : null,
-      });
-      form.reset();
-    }, a.saved);
-  };
-  const sampleCatalog = profile.catalog_source.startsWith('Sample');
-  const pr = profile.profile;
-  return (
-    <section className="mk-onboarding">
-      <div className="mk-section-head"><h2>{c.onboarding}</h2>{!admin && <p className="mk-note"><Icon name="user" size={14} />{a.adminOnly}</p>}</div>
-      {msg && <p className={`mk-card ${msg.ok ? 'mk-ok' : 'mk-error'}`} role="status">{msg.text}</p>}
-      <div className="mk-two">
-        <section className="mk-card">
-          <h2 className="mk-card-title">{c.catalog}{sampleCatalog && <span className="mk-badge mk-badge-review">{a.sample}</span>}</h2>
-          <p><strong>{c.catalogCount(profile.catalog_count)}</strong></p>
-          <p className="mk-muted">{sampleCatalog ? a.sampleNote : <>{c.source}: <bdi dir="ltr">{profile.catalog_source}</bdi></>}</p>
-          {admin && (
-            <label className="mk-btn mk-btn-ghost mk-btn-sm">
-              <Icon name="plus" size={16} />{c.importCsv}
-              <input type="file" accept=".csv,text/csv" hidden data-action="import-catalog" onChange={e => { void upload(e.target.files?.[0]); e.target.value = ''; }} />
-            </label>
-          )}
-          <p className="mk-note"><Icon name="layers" size={14} />{c.importHint}</p>
-        </section>
-        <section className="mk-card">
-          <h2 className="mk-card-title">{c.rates}</h2>
-          <form className="mk-rates" onSubmit={save}>
-            {rates.map((x, i) => (
-              <div key={x.role} className="mk-field-row">
-                <span className="mk-label"><bdi dir="ltr">{x.role}</bdi></span>
-                <label className="mk-field"><span className="mk-sr">{c.rate}</span>
-                  <input type="number" min={1} dir="ltr" value={x.hourly_rate_sar} aria-label={`${x.role} ${c.rate}`} disabled={!admin}
-                    onChange={e => setRates(rs => rs.map((y, j) => (j === i ? {...y, hourly_rate_sar: e.target.value} : y)))} />
-                </label>
-              </div>
-            ))}
-            {admin && <button type="submit" className="mk-btn mk-btn-ghost mk-btn-xs">{c.saveRates}</button>}
-          </form>
-        </section>
-        <section className="mk-card">
-          <h2 className="mk-card-title">{c.pastProjects} · <bdi>{profile.past_projects.length}</bdi></h2>
-          <ul className="mk-flist">
-            {profile.past_projects.map(x => (
-              <li key={x.id}><strong><bdi>{x.title}</bdi></strong>
-                <span className="mk-flist-tags">
-                  {x.demo_data && <span className="mk-badge mk-badge-review">{a.sample}</span>}
-                  {x.actual_hours && <span className="mk-badge"><bdi>{num(x.actual_hours, lang)}</bdi> h</span>}
-                  {admin && <button type="button" className="mk-btn mk-btn-ghost mk-btn-xs" onClick={() => run(() => removePastProject(x.id), a.saved)}>{a.remove}</button>}
-                </span>
-              </li>
-            ))}
-          </ul>
-          {admin && (
-            <details>
-              <summary className="mk-label">{a.addProject}</summary>
-              <form className="mk-form" onSubmit={addProject}>
-                <label className="mk-field"><span>{a.title}</span><input name="title" required maxLength={200} dir="auto" /></label>
-                <div className="mk-field-row">
-                  <label className="mk-field"><span>{a.category}</span>
-                    <select name="category">{['ordering', 'booking', 'listings'].map(x => <option key={x} value={x}>{f.labels.category[x] ?? x}</option>)}</select></label>
-                  <fieldset className="mk-field"><span>{a.platforms}</span>
-                    <span className="mk-meta-row">{['ios', 'android', 'web'].map(x => <label key={x}><input type="checkbox" name="platforms" value={x} defaultChecked={x !== 'web'} /> {x}</label>)}</span></fieldset>
-                </div>
-                <label className="mk-field"><span>{a.features}</span><input name="features" dir="ltr" placeholder="phone_otp_login, menu_catalog, cart" /></label>
-                <div className="mk-field-row">
-                  <label className="mk-field"><span>{a.hours}</span><input name="hours" type="number" min={1} dir="ltr" /></label>
-                  <label className="mk-field"><span>{a.weeks}</span><input name="weeks" type="number" min={1} dir="ltr" /></label>
-                </div>
-                <button type="submit" className="mk-btn mk-btn-ghost mk-btn-xs">{a.add}</button>
-              </form>
-            </details>
-          )}
-        </section>
-        <section className="mk-card">
-          <h2 className="mk-card-title">{a.profile}{pr.demo_data && <span className="mk-badge mk-badge-review">{a.sample}</span>}</h2>
-          <form className="mk-rates" onSubmit={saveProf}>
-            <dl className="mk-facts">
-              <div><dt>{c.signedInAs}</dt><dd><bdi dir="ltr">{profile.reviewer}</bdi></dd></div>
-              <div><dt>{a.studio}</dt><dd><bdi>{profile.name}</bdi> · <bdi dir="ltr">/start/{profile.slug}</bdi></dd></div>
-            </dl>
-            <label className="mk-field"><span>{a.minProject}</span>
-              <input type="number" min={0} dir="ltr" value={prof.min} disabled={!admin} onChange={e => setProf(v => ({...v, min: e.target.value}))} /></label>
-            <div className="mk-field-row">
-              <label className="mk-field"><span>{a.timelineFrom}</span>
-                <input type="number" min={1} dir="ltr" value={prof.from} disabled={!admin} onChange={e => setProf(v => ({...v, from: e.target.value}))} /></label>
-              <label className="mk-field"><span>{a.timelineTo}</span>
-                <input type="number" min={1} dir="ltr" value={prof.to} disabled={!admin} onChange={e => setProf(v => ({...v, to: e.target.value}))} /></label>
-            </div>
-            {admin && <button type="submit" className="mk-btn mk-btn-ghost mk-btn-xs">{a.saveProfile}</button>}
-          </form>
-        </section>
-      </div>
-    </section>
-  );
-}
-
-/** One settings section of the dashboard: closed by default, opened by its summary or the setup guide. */
-function Fold({id, title, icon, done, open, onToggle, children}: {
-  id: string; title: string; icon: string; done: boolean; open: boolean; onToggle: (open: boolean) => void; children: ReactNode;
-}) {
-  return (
-    <details className="mk-fold" id={id} open={open} onToggle={e => onToggle((e.currentTarget as HTMLDetailsElement).open)}>
-      <summary>
-        <span className="mk-fold-icon"><Icon name={icon} size={18} /></span>
-        <strong>{title}</strong>
-        <span className={`mk-fold-state${done ? ' is-done' : ''}`}><Icon name={done ? 'check' : 'pen'} size={14} /></span>
-        <span className="mk-fold-chevron" aria-hidden="true" />
-      </summary>
-      <div className="mk-fold-body">{children}</div>
-    </details>
-  );
-}
-
-/** The studio's client link (/start/<slug>): a client opens it, signs in or signs up, and starts a
- * project with this studio, priced with its catalog and with its AI context in the chat. */
-function ClientLink({slug, accepted, onCopied}: {slug: string; accepted: boolean; onCopied?: () => void}) {
-  const {a} = useShellLang();
-  const [url, setUrl] = useState(`/start/${slug}`);
-  const [copied, setCopied] = useState(false);
-  useEffect(() => { setUrl(`${window.location.origin}/start/${slug}`); }, [slug]);
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(url); setCopied(true); onCopied?.(); setTimeout(() => setCopied(false), 2000); }
-    catch { /* clipboard blocked: the link is selectable */ }
-  };
-  return (
-    <section className="mk-card mk-share mk-no-print" data-section="client-link">
-      <div>
-        <h2 className="mk-card-title"><Icon name="user" size={18} /> {a.share.title}</h2>
-        <p className="mk-muted">{a.share.body}</p>
-        {!accepted && <p className="mk-note"><Icon name="history" size={14} />{a.share.pendingNote}</p>}
-      </div>
-      <div className="mk-share-row">
-        <input readOnly dir="ltr" value={url} aria-label={a.share.title} onFocus={e => e.currentTarget.select()} />
-        <button type="button" className="mk-btn mk-btn-primary mk-btn-sm" data-action="copy-link" onClick={copy}>
-          <Icon name={copied ? 'check' : 'doc'} size={16} />{copied ? a.share.copied : a.share.copy}</button>
-      </div>
-    </section>
-  );
-}
-
 function Company() {
   const {t, f, p, a, lang} = useShellLang();
   const c = f.company, L = f.labels;
@@ -430,15 +256,18 @@ function Company() {
   useEffect(() => { load(); loadProfile(); }, [load, loadProfile]);
 
   const g = GUIDE_TEXT[lang];
-  const [open, setOpen] = useState<string | null>(null);
+  const k = COMPANY_TEXT[lang];
   const [shared, setShared] = useState(false);
+  const [counts, setCounts] = useState<{clients: number; works: number} | null>(null);
   const reviewRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (profile) setShared(window.localStorage.getItem(`mudrik.linkShared.${profile.slug}`) === '1'); }, [profile]);
-  const markShared = () => { if (profile) window.localStorage.setItem(`mudrik.linkShared.${profile.slug}`, '1'); setShared(true); };
-  const openSection = (target: string) => {
-    setOpen(target);
-    setTimeout(() => document.getElementById(target)?.scrollIntoView({behavior: 'smooth', block: 'start'}), 60);
-  };
+  useEffect(() => {
+    if (!profile) return;
+    const works = profile.sector === 'real_estate' ? getWorks().then(w => w.length) : Promise.resolve(profile.past_projects.length);
+    Promise.all([getClients(), works]).then(([c, w]) => setCounts({clients: c.filter(x => x.access === 'active').length, works: w}))
+      .catch(() => setCounts(null));
+  }, [profile]);
+  const openSection = (target: string) => { window.location.assign(target); };
   const choose = (id: string) => {
     setSelected(id);
     setTimeout(() => reviewRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'}), 80);
@@ -452,16 +281,16 @@ function Company() {
   const office = profile?.sector === 'real_estate';
   const ctxDone = !!profile && !!(profile.context.summary && profile.context.can_do.length);
   const steps: SetupStep[] = !profile ? [] : [
-    {key: 'context', ...g.setup.items.context, done: ctxDone, target: 'set-ai'},
+    {key: 'context', ...g.setup.items.context, done: ctxDone, target: '/company/ai'},
     ...(office ? [
-      {key: 'fee', ...g.setup.items.fee, done: !!profile.settings?.design_fee, target: 'set-office'},
+      {key: 'fee', ...g.setup.items.fee, done: !!profile.settings?.design_fee, target: '/company/pricing'},
+      {key: 'works', ...g.setup.items.works, done: !!counts && counts.works > 0, target: '/company/works'},
     ] : [
-      {key: 'catalog', ...g.setup.items.catalog, done: profile.catalog_count > 0 && !profile.catalog_source.startsWith('Sample'), target: 'set-catalog'},
-      {key: 'past', ...g.setup.items.past, done: profile.past_projects.some(x => !x.demo_data), target: 'set-catalog'},
+      {key: 'catalog', ...g.setup.items.catalog, done: profile.catalog_count > 0 && !profile.catalog_source.startsWith('Sample'), target: '/company/pricing'},
+      {key: 'past', ...g.setup.items.past, done: profile.past_projects.length > 0, target: '/company/works'},
     ]),
-    {key: 'link', ...g.setup.items.link, done: shared, target: 'set-link'},
+    {key: 'link', ...g.setup.items.link, done: shared, target: '/company/link'},
   ];
-  const fold = (id: string) => ({open: open === id, onToggle: (o: boolean) => setOpen(o ? id : (open === id ? null : open))});
 
   return (
     <div className="mk-page mk-company">
@@ -483,6 +312,15 @@ function Company() {
 
       {profile && <SetupGuide steps={steps} onOpen={openSection} />}
 
+      {profile && counts && (
+        <div className="mk-dash-links">
+          <a className="mk-card mk-dash-link" href="/company/clients"><span className="mk-feature-icon"><Icon name="user" size={20} /></span>
+            <span><small>{k.dash.clients}</small><strong><bdi>{counts.clients}</bdi></strong></span><Icon name="arrow" size={16} /></a>
+          <a className="mk-card mk-dash-link" href="/company/works"><span className="mk-feature-icon"><Icon name={office ? 'building' : 'phone'} size={20} /></span>
+            <span><small>{k.dash.works}</small><strong><bdi>{counts.works}</bdi></strong></span><Icon name="arrow" size={16} /></a>
+        </div>
+      )}
+
       <section className="mk-card mk-inbox mk-no-print" data-section="inbox">
         <div className="mk-card-head">
           <h2 className="mk-card-title"><Icon name="doc" size={18} />{g.inbox.title} <span className="mk-count">{rows.length}</span></h2>
@@ -500,7 +338,7 @@ function Company() {
                 <Icon name="doc" size={26} />
                 <strong>{g.inbox.empty}</strong>
                 <small>{g.inbox.emptyBody}</small>
-                {profile && <button type="button" className="mk-btn mk-btn-primary mk-btn-sm" onClick={() => openSection('set-link')}>{g.setup.items.link.title}</button>}
+                {profile && <a className="mk-btn mk-btn-primary mk-btn-sm" href="/company/link">{g.setup.items.link.title}</a>}
               </span>
             </div>
           ) : rows.map(row => (
@@ -523,27 +361,6 @@ function Company() {
           : <Review key={selected} id={selected} onChanged={load} />)}
       </section>
 
-      {profile && (
-        <section className="mk-settings mk-no-print" aria-label={g.setup.sections}>
-          <h2 className="mk-section-title">{g.setup.sections}</h2>
-          <Fold id="set-ai" title={a.ctx.title} icon="spark" done={ctxDone} {...fold('set-ai')}>
-            <ContextEditor value={profile.context} editable={profile.role === 'admin'}
-              onSave={async v => { await saveContext(v); loadProfile(); }} />
-          </Fold>
-          {office ? (
-            <Fold id="set-office" title={g.setup.items.fee.title} icon="settings" done={!!profile.settings?.design_fee} {...fold('set-office')}>
-              <OfficeSettings profile={profile} reload={loadProfile} />
-            </Fold>
-          ) : (
-            <Fold id="set-catalog" title={c.onboarding} icon="layers" done={steps.filter(x => x.target === 'set-catalog').every(x => x.done)} {...fold('set-catalog')}>
-              <Onboarding profile={profile} reload={loadProfile} />
-            </Fold>
-          )}
-          <Fold id="set-link" title={a.share.title} icon="user" done={shared} {...fold('set-link')}>
-            <ClientLink slug={profile.slug} accepted={profile.status === 'approved'} onCopied={markShared} />
-          </Fold>
-        </section>
-      )}
     </div>
   );
 }
