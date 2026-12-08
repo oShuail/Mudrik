@@ -28,6 +28,7 @@ class MessageView(SessionView):
     reply: str
     route: str
     choices: list[str] = Field(default_factory=list)
+    directions: list[dict] = Field(default_factory=list)   # look directions behind the choices (titles, theme)
 
 
 class VersionInfo(_Strict):

@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 import backend.main as main
 from backend.schemas import AppSpec
 from backend.services.llm import LLMError, LLMService
-from backend.services.spec_builder import (ExtractionDraft, SpecBuildError, build_spec, draft_schema,
+from backend.services.spec_builder import (DEFAULTS, ExtractionDraft, SpecBuildError, build_spec, draft_schema,
                                            load_catalog, render_prompt)
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -73,7 +73,7 @@ def test_gold_scenario_builds_valid_spec(scenario):
     assert spec['navigation']['initial_screen_id'] in {s['id'] for s in spec['screens']}
     if scenario['brief_type'] == 'clear':
         assert len(spec['screens']) >= 3
-    assert any('simulated' in a for a in spec['assumptions'])
+    assert any(a in (DEFAULTS['ar']['simulated'], DEFAULTS['en']['simulated']) for a in spec['assumptions'])
 
 
 def test_dependencies_are_added_with_source_dependency():
@@ -114,7 +114,12 @@ def test_missing_slots_become_assumptions_and_questions():
     draft = {'name': 'X', 'category': 'booking', 'purpose': 'p', 'features': []}
     spec = build_spec([{'role': 'client', 'text': 'ما أدري وش أبي'}], CATALOG, ScriptedLLM(draft))
     assert spec['meta']['platforms'] == ['ios', 'android']
-    assert any('Platforms not stated' in a for a in spec['assumptions'])
+    ar = DEFAULTS['ar']                      # no language stated: Arabic, so the added notes are Arabic too
+    assert ar['platforms'] in spec['assumptions']
+    assert {ar['budget'], ar['features']} <= set(spec['open_questions'])
+    draft['languages'] = ['en']
+    spec = build_spec([{'role': 'client', 'text': "I don't know what I want"}], CATALOG, ScriptedLLM(draft))
+    assert 'Platforms not stated; assumed iOS and Android.' in spec['assumptions']
     assert {'What is the budget range?', 'Which features matter most to you?'} <= set(spec['open_questions'])
 
 

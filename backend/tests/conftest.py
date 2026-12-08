@@ -13,6 +13,8 @@ os.environ['DATABASE_URL'] = os.getenv('MUDRIK_TEST_DATABASE_URL') or f'sqlite:/
 os.environ['MUDRIK_SECRET'] = 'test-secret'
 os.environ['MUDRIK_ENABLE_FIXTURE'] = '1'
 os.environ.pop('MUDRIK_ENV', None)
+# Never call a real model from the suite, even when a developer's .env has a key (tests inject fakes).
+os.environ['MUDRIK_LLM_PROVIDER'] = ''
 
 from starlette.testclient import TestClient  # noqa: E402
 

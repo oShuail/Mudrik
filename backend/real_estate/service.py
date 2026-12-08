@@ -25,8 +25,10 @@ MAX_UPLOAD = 5 * 1024 * 1024
 TYPES = {'sketch': {'image/jpeg', 'image/png', 'image/webp', 'application/pdf'},
          'photo': {'image/jpeg', 'image/png', 'image/webp'}}
 PERSONAL = re.compile(r'صك|هوي[ةه]|بطاق[ةه]|إقام[ةه]|اقام[ةه]|deed|passport|iqama|national.?id|id.?card', re.I)
-HELP_AR = 'تقدر تقول مثلًا: "زيد غرفة نوم"، "أبي قبو 200 متر"، "تشطيب فاخر"، "المجلس جنب المدخل"، "سمّ صالة العائلة الصالة الكبيرة".'
-HELP_EN = 'You can say, for example: "add a bedroom", "a 200 m2 basement", "premium finish", "majlis next to the entrance".'
+HELP_AR = ('تقدر تقول مثلًا: "زيد غرفتين نوم"، "خل المجلس 40 متر"، "الأرض 1000 متر 25 في 40"، "شيل الملحق"، '
+           '"تشطيب فاخر"، "المجلس جنب المدخل"، "خله نجدي". وتقدر تكتب أكثر من طلب في رسالة وحدة.')
+HELP_EN = ('You can say, for example: "add two bedrooms", "make the majlis 40 m2", "the plot is 1000 m2, 25 by 40", '
+           '"remove the annex", "premium finish", "majlis next to the entrance". Several requests in one message work too.')
 
 
 class UploadRejected(ValueError):
@@ -179,17 +181,29 @@ class BriefService:
             self.repo.add_message(sid, 'assistant', msg, options=opts, kind='clarify')
             return
         if not parsed['ops']:
-            self.repo.add_message(sid, 'assistant', ('ما فهمت التعديل. ' + HELP_AR) if lang == 'ar' else ("I didn't get that change. " + HELP_EN),
-                                  kind='help')
+            if re.search(r'[؟?]\s*$|^(?:وش|ايش|إيش|كم|متى|ليش|هل|كيف|what|how|when|why|can|is|do)\b', text.strip(), re.I):
+                msg = (('هذي المحادثة لتعديل الكراسة. الأسئلة عن الأسعار والتنفيذ يرد عليها المكتب بعد ما ترسل الكراسة. ' + HELP_AR)
+                       if lang == 'ar' else ('This chat edits the brief; the office answers questions about prices and building '
+                                             'after you send it. ' + HELP_EN))
+            else:
+                msg = ('ما فهمت التعديل. ' + HELP_AR) if lang == 'ar' else ("I didn't get that change. " + HELP_EN)
+            self.repo.add_message(sid, 'assistant', msg, kind='help')
             return
         self._apply(sid, spec, parsed, expected_version, lang)
+        if parsed.get('skipped'):
+            parts = '، '.join(f'«{p}»' for p in parsed['skipped'])
+            self.repo.add_message(sid, 'assistant', (f'ما فهمت هذا الجزء: {parts}. اكتبه بطريقة ثانية.' if lang == 'ar'
+                                                     else f"I didn't get this part: {parts}. Try saying it another way."), kind='help')
 
     def _apply(self, sid, spec, parsed, expected_version, lang) -> None:
         data = load()
         try:
             new = edits.apply(spec, parsed['ops'], data)
-        except ValueError as exc:
-            msg = {'no such room in the brief': ('ما لقيت هذي الغرفة في الكراسة', "That room isn't in the brief")}.get(str(exc), (str(exc), str(exc)))
+        except edits.EditError as exc:
+            self.repo.add_message(sid, 'assistant', exc.ar if lang == 'ar' else exc.en, kind='help')
+            return
+        except ValueError:      # the change breaks a limit of the brief (too many rooms, a size out of range)
+            msg = ('هذا التعديل يطلع الكراسة عن حدودها، جرب بشكل ثاني', 'That change takes the brief out of its limits; try it another way')
             self.repo.add_message(sid, 'assistant', msg[0 if lang == 'ar' else 1], kind='help')
             return
         fee = self._fee(sid)

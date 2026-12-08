@@ -166,7 +166,7 @@ def build_features(draft: ExtractionDraft, catalog: list[dict]) -> tuple[list[di
         row = by_id[cid]
         group = row['variant_group']
         feature: dict[str, Any] = {
-            'id': fid[cid], 'catalog_id': cid,
+            'id': fid[cid], 'catalog_id': cid, 'title': row['name'][:120],   # the studio's own name, not the id
             'priority': requested.get(cid) or dep_priority.get(cid, 'should'),
             'status': 'needs_review' if row['status'] == 'unknown' else 'included',
             'source': 'client' if cid in requested else 'dependency',
@@ -352,31 +352,45 @@ def build_screens(category: str, features: list[dict], lang: str, name: str) -> 
     return screens, navigation
 
 
+# What code adds to a spec, in the spec's first language (the LLM writes its own in the client's language).
+DEFAULTS = {
+    'ar': {'platforms': 'ما ذُكرت المنصات، افترضنا آيفون وأندرويد.', 'language': 'ما ذُكرت اللغة، افترضنا العربية.',
+           'budget': 'كم الميزانية التقريبية؟', 'deadline': 'متى تحتاج التطبيق يكون جاهز؟',
+           'features': 'وش أهم الميزات بالنسبة لك؟',
+           'simulated': 'تسجيل الدخول والدفع والبيانات الحية تجريبية في النموذج.'},
+    'en': {'platforms': 'Platforms not stated; assumed iOS and Android.', 'language': 'Language not stated; assumed Arabic.',
+           'budget': 'What is the budget range?', 'deadline': 'When does the app need to be ready?',
+           'features': 'Which features matter most to you?',
+           'simulated': 'Login, payment and live data are simulated in the prototype.'},
+}
+
+
 # ---- 5. assemble ----------------------------------------------------------------------------
 def assemble(draft: ExtractionDraft, catalog: list[dict]) -> dict:
     features, notes = build_features(draft, catalog)
     assumptions = list(draft.assumptions)
     questions = list(draft.open_questions)
+    languages = list(dict.fromkeys(draft.languages)) or ['ar']
+    lang = languages[0]
+    say = DEFAULTS[lang]
     platforms = list(dict.fromkeys(draft.platforms))
     if not platforms:
         platforms = ['ios', 'android']
-        assumptions.append('Platforms not stated; assumed iOS and Android.')
-    languages = list(dict.fromkeys(draft.languages)) or ['ar']
+        assumptions.append(say['platforms'])
     if not draft.languages:
-        assumptions.append('Language not stated; assumed Arabic.')
-    lang = languages[0]
+        assumptions.append(say['language'])
     budget_min, budget_max = draft.budget_sar_min, draft.budget_sar_max
     if budget_min is not None and budget_max is not None and budget_min > budget_max:
         budget_min, budget_max = budget_max, budget_min
     if budget_max is None:
-        questions.append('What is the budget range?')
+        questions.append(say['budget'])
     if draft.deadline_weeks is None:
-        questions.append('When does the app need to be ready?')
+        questions.append(say['deadline'])
     if not any(f['source'] == 'client' for f in features):
-        questions.append('Which features matter most to you?')
+        questions.append(say['features'])
     screens, navigation = build_screens(draft.category, features, lang, draft.name)
     assumptions += notes
-    assumptions.append('Login, payment and live data are simulated in the prototype.')
+    assumptions.append(say['simulated'])
     spec = {
         'spec_version': 1,
         'meta': {'name': draft.name, 'category': draft.category, 'purpose': draft.purpose, 'users': draft.users,

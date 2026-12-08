@@ -20,15 +20,12 @@ import joblib
 import numpy as np
 import pandas as pd
 import sklearn
-from sklearn.calibration import CalibratedClassifierCV
 from sklearn.dummy import DummyClassifier
-from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupShuffleSplit, StratifiedKFold
-from sklearn.pipeline import FeatureUnion, Pipeline
-from sklearn.svm import LinearSVC
+from sklearn.pipeline import Pipeline
 
-from ml import metrics
+from ml import change_pipeline, metrics
 from ml.training import change_data as cd
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -73,17 +70,14 @@ def load_dataset(raw_dir=RAW, generated=GENERATED, seed=42, verbose=False) -> pd
 
 def features():
     """Word n-grams catch meaning; character n-grams survive dialect spelling and typos."""
-    return FeatureUnion([
-        ('word', TfidfVectorizer(analyzer='word', ngram_range=(1, 2), min_df=1, sublinear_tf=True)),
-        ('char', TfidfVectorizer(analyzer='char_wb', ngram_range=(2, 5), min_df=1, sublinear_tf=True)),
-    ])
+    return change_pipeline.features()
 
 
 def candidates(seed=42):
     return {
         'majority': Pipeline([('f', features()), ('clf', DummyClassifier(strategy='most_frequent'))]),
         'tfidf_logreg': Pipeline([('f', features()), ('clf', LogisticRegression(max_iter=2000, C=5.0, class_weight='balanced'))]),
-        'tfidf_svm': Pipeline([('f', features()), ('clf', CalibratedClassifierCV(LinearSVC(C=0.5, class_weight='balanced'), cv=3))]),
+        'tfidf_svm': change_pipeline.svm_pipeline(),   # the server rebuilds this one from ml/change_pipeline.py
     }
 
 

@@ -9,6 +9,7 @@ Errors: 401 not signed in, 403 wrong role, 404 unknown (or not yours), 409 inval
 version, 422 invalid payload.
 """
 import os
+import threading
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Literal
@@ -46,6 +47,23 @@ app = FastAPI(title='Mudrik', version='0.3.0')
 app.add_middleware(CORSMiddleware, allow_origins=[os.getenv('FRONTEND_ORIGIN', 'http://localhost:3000')],
                    allow_methods=['GET', 'POST', 'DELETE'], allow_headers=['*'])
 engine = make_engine()
+
+
+def _warm_change_classifier() -> None:
+    """Build the change classifier now if this machine has no weights (about 2 s, in the background), so the
+    first edit message doesn't wait for it. Any failure is reported by the first edit, not here."""
+    if os.getenv('MUDRIK_SKIP_WARMUP'):
+        return
+    def build():
+        try:
+            from ml.inference.change import default_dir
+            default_dir()
+        except Exception:   # noqa: BLE001  (optional warm-up)
+            pass
+    threading.Thread(target=build, daemon=True).start()
+
+
+_warm_change_classifier()
 repo = SqlRepository(engine)
 companies = CompanyStore(engine)
 submissions = SubmissionStore(repo, companies, engine)
@@ -279,6 +297,16 @@ def create_intake_session(body: IntakeIn, who: Principal = Depends(client)):
 @app.get('/sessions/{sid}', response_model=SessionView)
 def get_session(sid: str, _: Principal = Depends(owned)):
     return session_view(sid)
+
+
+@app.get('/sessions/{sid}/messages')
+def get_messages(sid: str, _: Principal = Depends(owned)):
+    """The project's chat, oldest first, so the workspace shows it again after a reload. Only what the
+    client and the assistant said, with the route and the choices offered; never prompts or model output."""
+    return {'messages': [{'role': m['role'], 'text': m['text'], 'route': m.get('route'), 'choices': m.get('choices') or [],
+                          'directions': m.get('directions') or [],
+                          'selected_component_id': m.get('selected_component_id'), 'created_at': m.get('created_at')}
+                         for m in repo.get(sid)['messages'] if m['role'] in ('client', 'assistant')]}
 
 
 def _spec(sid: str, version: int | None = None):

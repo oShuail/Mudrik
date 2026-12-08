@@ -63,6 +63,14 @@ def _feature_edits(features, edits, catalog, platforms):
         return value
 
     for edit in (e for e in edits if e.op == 'add_feature'):
+        group = by_id[edit.target]['variant_group'] if edit.target in by_id else None
+        if group:   # "login with email instead": only one option of a group fits, so the new one replaces the old
+            for old in [f for f in features if f.get('catalog_id') in by_id and f['catalog_id'] != edit.target
+                        and by_id[f['catalog_id']]['variant_group'] == group and f['status'] == 'included']:
+                needed_by = [f2 for f2 in features if old['id'] in f2.get('requires', [])]
+                if not needed_by:
+                    features.remove(old)
+                    linked.pop(old['catalog_id'], None)
         if edit.target not in by_id:
             features.append(dict(id=new_id('review'), catalog_id=None, title=edit.title or edit.target,
                                  status='needs_review', priority=edit.priority, requires=[], source='client'))
@@ -72,7 +80,7 @@ def _feature_edits(features, edits, catalog, platforms):
             row = by_id[cid]
             if cid not in linked or linked[cid]['status'] == 'excluded':
                 status = check_feasibility([cid], catalog, platforms)[0]['status']
-                feature = dict(id=linked[cid]['id'] if cid in linked else new_id(cid), catalog_id=cid,
+                feature = dict(id=linked[cid]['id'] if cid in linked else new_id(cid), catalog_id=cid, title=row['name'][:120],
                                priority=edit.priority, requires=[linked[d]['id'] for d in row['requires']],
                                source='client' if explicit else 'dependency',
                                status='included' if status in ('supported', 'needs_provider_setup') else 'needs_review',
@@ -90,7 +98,7 @@ def _feature_edits(features, edits, catalog, platforms):
         if group and group in groups:
             raise ValueError(f'Choose which {group} variant to keep.')
         groups.add(group)
-        if any(d not in active_ids for d in f['requires']) or any(
+        if any(d not in active_ids for d in f.get('requires', [])) or any(
                 d not in linked or linked[d]['id'] not in active_ids for d in row['requires']):
             raise ValueError(f"{row['name']} requires another feature. Include its dependencies or remove it too.")
     return features

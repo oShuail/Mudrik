@@ -18,8 +18,12 @@ import sys
 import time
 from pathlib import Path
 
-from backend.services.llm import LLMNotConfigured, get_llm
-from backend.services.spec_builder import SpecBuildError, build_spec, load_catalog
+from backend.settings import load_env_file
+
+load_env_file()   # the provider and key from .env, like the API
+
+from backend.services.llm import LLMNotConfigured, get_llm  # noqa: E402
+from backend.services.spec_builder import SpecBuildError, build_spec, load_catalog  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 

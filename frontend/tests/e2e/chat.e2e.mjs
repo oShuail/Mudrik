@@ -14,8 +14,14 @@ await scenario('chat without a provider', 9345, async (b, expect) => {
     await b.waitFor(`document.querySelector('.mk-composer input')`);
   });
   await b.fill('.mk-composer input', 'ابي تطبيق لكوفي يطلبون ويستلمون من الفرع');
-  await b.click('.mk-composer [data-action=send-chat]'); await sleep(800);
-  const status = await b.evaluate(`document.querySelector('[role=status]').textContent`);
-  expect(status.includes('not_configured'), 'explicit not_configured: ' + status.slice(0, 100));
+  await b.click('.mk-composer [data-action=send-chat]');
+  await b.waitFor(`!!document.querySelector('.mk-ws-log li[data-who=bot][data-route=not_configured]')`, 8000);
+  const said = await b.evaluate(`[...document.querySelectorAll('.mk-ws-log li[data-who=bot] p')].pop().textContent`);
+  expect(/[\u0600-\u06ff]/.test(said), 'explicit not configured, in the client\'s language: ' + said.slice(0, 100));
   expect(!(await b.evaluate(`!!document.querySelector('.edit-panel')`)), 'no prototype is shown');
+  // the chat comes back after a reload
+  await b.goto(BASE + '/workspace');
+  await b.waitFor(`document.querySelectorAll('.mk-ws-log li').length >= 2`, 8000);
+  expect(await b.evaluate(`document.querySelector('.mk-ws-log li[data-who=you] p').textContent`) === 'ابي تطبيق لكوفي يطلبون ويستلمون من الفرع',
+    'the conversation is still there after a reload');
 });
