@@ -118,7 +118,7 @@ def test_a_misread_never_adds_what_the_client_refused():
 
 
 def test_two_rooms_with_two_wishes_are_never_half_applied():
-    for text in ('make the kids rooms a bit smaller and give the master 50', 'وش رايك نخلي المجلس اكبر شوي والمقلط اصغر'):
+    for text in ('وش رايك نخلي المجلس اكبر شوي والمقلط اصغر', 'make the majlis nicer and the kitchen smaller'):
         assert edits.parse(text, SPEC, DATA, use_llm=False)['ops'] == [], text
 
 
@@ -183,7 +183,7 @@ def test_llm_operations_are_checked_before_anything_applies(fake_llm):
     assert gym.source == edits.CUSTOM_SOURCE
 
 
-def test_llm_says_not_an_edit_or_fails_and_the_client_gets_help(fake_llm):
+def test_llm_says_not_an_edit_or_fails_and_the_client_gets_help(fake_llm, monkeypatch):
     fake_llm.reply = {'understood': False, 'vague': False, 'ops': []}
     assert edits.parse('شكرا لك', SPEC, DATA)['label'] == 'unknown'
     fake_llm.reply = {'understood': True, 'vague': True, 'ops': []}
@@ -191,8 +191,28 @@ def test_llm_says_not_an_edit_or_fails_and_the_client_gets_help(fake_llm):
 
     def boom(self, messages, schema):
         raise RuntimeError('provider down')
-    FakeLLM.extract = boom
-    try:
-        assert edits.parse('شي غريب', SPEC, DATA)['label'] == 'unknown'
-    finally:
-        del FakeLLM.extract
+    monkeypatch.setattr(FakeLLM, 'extract', boom)
+    assert edits.parse('شي غريب', SPEC, DATA)['label'] == 'unknown'
+
+
+def test_live_misses_of_8_dec_are_read():
+    """The three the real model got wrong on 8 Dec, now read by the rules or checked from the model."""
+    p = edits.parse('حنا ناويين نجيب عاملة ثانية', SPEC, DATA, use_llm=False)
+    assert p['ops'] == [{'op': 'add', 'room': 'maid_room_with_bath', 'floor': 'upper_annex', 'count': 1}]
+    assert edits.parse('بنجيب سواق', SPEC, DATA, use_llm=False)['ops'][0]['room'] == 'driver_room'
+    p = edits.parse('make the kids rooms a bit smaller and give the master 50', SPEC, DATA, use_llm=False)
+    assert [(o['op'], o['space']) for o in p['ops']] == [('resize', 'f-bedroom'), ('resize', 'f-master_suite')]
+    assert p['ops'][1]['each_m2'] == 50 and p['ops'][0]['each_m2'] < next(s.each_m2 for f in SPEC.floors for s in f.spaces if s.id == 'f-bedroom')
+    p = edits.parse('خل غرف العيال كل وحدة 20 متر', SPEC, DATA, use_llm=False)
+    assert p['ops'] == [{'op': 'resize', 'space': 'f-bedroom', 'each_m2': 20.0}]
+
+
+def test_llm_bigger_or_smaller_without_a_number(fake_llm):
+    fake_llm.reply = {'understood': True, 'vague': False, 'ops': [
+        _op(op='resize', space='g-majlis_men', direction='bigger'), _op(op='resize', space='g-dining_men', direction='smaller')]}
+    p = edits.parse('وش رايك نخلي المجلس اكبر شوي والمقلط اصغر', SPEC, DATA)
+    majlis = next(s for f in SPEC.floors for s in f.spaces if s.id == 'g-majlis_men')
+    dining = next(s for f in SPEC.floors for s in f.spaces if s.id == 'g-dining_men')
+    big, small = p['ops']
+    assert big['each_m2'] > majlis.each_m2 and small['each_m2'] < dining.each_m2 and p['by'] == 'llm'
+    assert 'direction' in fake_llm.calls[0][1]['properties']['ops']['items']['properties']

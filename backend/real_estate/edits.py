@@ -57,11 +57,13 @@ CUSTOM_SOURCE = 'Mudrik estimate (no row in room_sizes.csv); the office sets the
 ALIASES = (  # how people name a room that is already in the brief
     (r'مجلس (?:ال)?(?:نساء|حريم)|women.s majlis', 'majlis_women'), (r'مجلس|majlis', 'majlis_men'),
     (r'غرف(?:ة|ه) (?:ال)?نوم (?:ال)?رئيسي[ةه]?|master bed\w*|رئيسي|ماستر|master', 'master_suite'), (r'صال[ةه] (?:ال)?علوي|upper living', 'upper_living'),
+    (r'غرف (?:ال)?(?:عيال|أولاد|اولاد|بنات|أطفال|اطفال)|kids.? rooms?|children.s rooms?|bedrooms', 'bedroom'),
     (r'صال[ةه]|living', 'family_living'), (r'مقلط|طعام|dining', 'dining_men'),
     (r'مطبخ تحضيري|prep kitchen', 'prep_kitchen'), (r'مطبخ|kitchen', 'kitchen'),
 )
 ROOM_ORDER = [r[1] for r in ROOMS]
-FLOOR_WORDS = ((r'(?:ال)?[أا]رضي|ground|downstairs', 'ground'), (r'(?:ال)?[أا]ول\b|(?:ال)?علوي|first|upstairs', 'first'),
+FLOOR_WORDS = ((r'(?:ال)?[أا]رضي|ground|downstairs|(?<!\w)تحت(?!\w)', 'ground'),
+               (r'(?:ال)?[أا]ول\b|(?:ال)?علوي|first|upstairs|(?<!\w)فوق(?!\w)', 'first'),
                (r'(?:ال)?ملحق|(?:ال)?سطح|annex|roof', 'upper_annex'), (r'(?:ال)?قبو|basement', 'basement'))
 LAND_WORD = re.compile(r'[أا]رض(?!ي)|plot|\bland\b|شارع|street|زاوي|ركني|corner|' + W + r'(?:ال)?حي' + E +
                        r'|district|مساح[ةه]|\barea\b', re.I)
@@ -453,7 +455,8 @@ def _rules(t: str, text: str, spec: BriefSpec, data: Data, lang: str) -> dict:
         if re.search(ADD, t, re.I) and not spec.floor(floor_hint) and floor_hint == 'upper_annex':
             return done('structural', [{'op': 'floor_add', 'floor': floor_hint}])
     # move a room to another floor: "نزل غرفة نوم للأرضي", "خل غرفة الضيوف في الأرضي"
-    m = re.search(r'(?:نزل|طلع|انقل|حط|خل|خلي|move|put)\s+(.+?)\s+(?:لل|إلى|الى|في|على|to the|to|on the|in the)\s*(.+)$', t, re.I)
+    m = re.search(r'(?:نزل|طلع|انقل|نقل|حط|خل|خلي|move|put)\s+(.+?)\s+(?:لل|إلى|الى|في|على|to the|to|on the|in the)\s*(.+)$', t, re.I) or \
+        re.search(r'(?:نزل|طلع|انقل|نقل|move)\s+(.+?)\s+((?:تحت|فوق|downstairs|upstairs)(?:\s.*)?)$', t, re.I)
     if m:
         target = _find_floor(m.group(2))
         src_room = _room_in(m.group(1))
@@ -465,6 +468,13 @@ def _rules(t: str, text: str, spec: BriefSpec, data: Data, lang: str) -> dict:
             src = (src_hit[0], src_hit[1].id)
         if target and src and target != src[0] and target != 'basement':
             return done('structural', [{'op': 'move', 'space': src[1], 'to': target}])
+    # "we're getting another maid" / "بنجيب سواق": staff need a room, though the message never says "room"
+    staff = re.search(r'(عامل[ةه]|خادم[ةه]|خدام[ةه]|شغال[ةه]|maid|housekeeper|nanny|مربي[ةه])|(سائق|سواق|driver)', t, re.I)
+    if staff and not re.search(r'غرف|\broom', t, re.I) and not re.search(REMOVE, t, re.I) and (
+            re.search(ADD, t, re.I) or MORE.search(t) or
+            re.search(W + r'(?:نجيب|بنجيب|نبي نجيب|ناوي|ناويين|بنوظف|نوظف|بتجينا|جايتنا|hire|hiring|getting|bringing)' + E, t, re.I)):
+        key = 'driver_room' if staff.group(2) else 'maid_room_with_bath'
+        return done('feature', [_add_op(t, (key, 'ground' if key == 'driver_room' else 'upper_annex'), floor_hint)])
     adding = room and re.search(ADD, t, re.I) and not re.search(r'أكبر|اكبر|كبر|وسع|bigger|larger', t, re.I) and \
         (not (_room_is_definite(t, room[0]) and any(s.room == room[0] for _, s in _all_spaces(spec)))
          or MORE.search(t) or _count(t) > 1)
@@ -524,6 +534,9 @@ LLM_EDIT_PROMPT = (
     "room list. Never invent an area: each_m2 only when the client gave a size (a size the room should become; "
     "'5 more metres' means current + 5).\n"
     "- land: the plot's area, frontage x depth ('25 في 40' = frontage 25, depth 40), street widths, district.\n"
+    "- A room bigger or smaller with no number ('a bit smaller', 'اكبر شوي'): resize with direction set and each_m2 "
+    "null; code picks the size. One resize per room the client names (the kids' rooms and the master are two).\n"
+    "- Hiring staff ('another maid', 'بنجيب سواق') means adding their room: maid_room_with_bath or driver_room.\n"
     "- note: wishes about arrangement, views, openness, outdoor things (pool, garden) that change no floor area; "
     "copy the client's words.\n"
     "- people is the new family total; elderly is how many elderly live with them (they get ground-floor rooms).\n"
@@ -545,7 +558,8 @@ def _edit_schema(spec: BriefSpec, data: Data) -> dict:
         'room': {'type': ['string', 'null'], 'enum': rooms + [None]},
         'space': {'type': ['string', 'null'], 'enum': ids + [None]},
         'floor': {'type': ['string', 'null'], 'enum': FLOORS + [None]},
-        'count': {'type': ['integer', 'null']}, 'each_m2': num, 'area_m2': num, 'frontage_m': num, 'depth_m': num,
+        'count': {'type': ['integer', 'null']}, 'each_m2': num,
+        'direction': {'type': ['string', 'null'], 'enum': ['bigger', 'smaller', None]}, 'area_m2': num, 'frontage_m': num, 'depth_m': num,
         'street_widths': {'type': 'array', 'items': {'type': 'number'}}, 'district': {'type': ['string', 'null']},
         'basement_m2': num, 'finish': {'type': ['string', 'null'], 'enum': ['standard', 'premium', None]},
         'design': {'type': ['string', 'null'], 'enum': ['modern', 'najdi', 'classic', None]},
@@ -637,9 +651,18 @@ def _check(o: dict, spec: BriefSpec, data: Data, text: str) -> dict | None:
     if k == 'resize':
         hit = ids.get(o.get('space'))
         m2 = o.get('each_m2')
-        if not hit or not isinstance(m2, (int, float)):
+        if not hit:
             return None
         r = data.rooms.get(hit[1].room)
+        if not isinstance(m2, (int, float)) and o.get('direction') in ('bigger', 'smaller'):
+            # the same sizes the rules and the options use: the usual range's edge, or 5 m2
+            now = hit[1].each_m2
+            if o['direction'] == 'smaller':
+                m2 = max(r.low_m2 if r and r.low_m2 and r.low_m2 < now else now * .85, (r.min_m2 if r and r.min_m2 else 2))
+            else:
+                m2 = r.high_m2 if r and r.high_m2 and r.high_m2 > now else now + 5
+        if not isinstance(m2, (int, float)):
+            return None
         if not (r.min_m2 if r and r.min_m2 else 2) <= m2 <= 300:
             return None
         return {'op': 'resize', 'space': hit[1].id, 'each_m2': round(float(m2), 1)}
