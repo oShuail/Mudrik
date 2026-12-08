@@ -37,7 +37,6 @@ export default function Logo({size = 36, compact = false}: {size?: number; compa
       {!compact && (
         <span className="mk-logo-text" aria-hidden="true">
           <strong>مُدرِك</strong>
-          <small>MUDRIK</small>
         </span>
       )}
     </span>

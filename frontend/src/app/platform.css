@@ -21,7 +21,7 @@ body:has(.mk){background:#E8DFD0}
 .mk :is(h1,h2,h3,.mk-page-title,.mk-logo-text strong){font-family:var(--mk-font-head)}
 .mk *{box-sizing:border-box}
 .mk,.mk *{scrollbar-color:rgba(61,90,128,.35) transparent;scrollbar-width:thin}
-.mk a{color:inherit;text-decoration:none}
+.mk :where(a){color:inherit;text-decoration:none}
 .mk :focus-visible{outline:2px solid var(--mk-accent);outline-offset:2px}
 .mk h1,.mk h2,.mk h3{margin:0;line-height:1.3}
 .mk p{margin:0}
@@ -1210,3 +1210,73 @@ a.mk-nav-item:hover{transform:translateX(-2px)}
   .mk .mk-review-villa>[data-section=decision] .mk-note{display:none}
   .mk .mk-review-villa>[data-section=decision] .mk-segment button{font-size:13px;padding-inline:8px}
 }
+
+/* landing: for companies */
+.mk .mk-note-center{justify-content:center;text-align:center}
+.mk .mk-logo-text{justify-content:center}
+.mk-hero-for{align-self:flex-start;padding:6px 12px;border-radius:999px;background:var(--mk-soft);color:var(--mk-primary);font-size:.85rem;font-weight:600}
+@media (max-width:980px){.mk-hero-for{align-self:center}}
+.mk .mk-hero-art{animation:mk-rise .6s ease both}
+
+/* laptop mockup: company dashboard */
+.mk-dm{position:absolute;inset:0;display:flex;background:#EFE8DC;font-size:11px;color:#24211C;text-align:start}
+.mk-dm-side{flex:none;inline-size:15%;background:#24304A;display:flex;flex-direction:column;gap:8px;padding:10px 8px}
+.mk-dm-side i{display:block;block-size:6px;border-radius:3px;background:rgba(255,255,255,.18)}
+.mk-dm-side i.on{background:#8FA6C8}
+.mk-dm-side .mk-dm-logo{block-size:14px;inline-size:14px;border-radius:50%;background:#7899E8;margin-block-end:6px}
+.mk-dm-main{flex:1;min-inline-size:0;display:flex;flex-direction:column;gap:8px;padding:10px 12px}
+.mk-dm-title{font-family:var(--mk-font-head);font-size:13px}
+.mk-dm-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.mk-dm-stats span{display:flex;flex-direction:column;gap:1px;padding:6px 8px;border-radius:8px;background:#E8DFD0;border:1px solid #D6C9B4;color:#615848;font-size:9px}
+.mk-dm-stats b{font-size:15px;color:#24211C;font-family:var(--mk-font-head)}
+.mk-dm-rows{display:flex;flex-direction:column;gap:5px}
+.mk-dm-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:#F6F1E8;border:1px solid #D6C9B4}
+.mk-dm-row:first-child{border-color:#3D5A80;box-shadow:inset 3px 0 0 #3D5A80}
+[dir=rtl] .mk-dm-row:first-child{box-shadow:inset -3px 0 0 #3D5A80}
+.mk-dm-kind{flex:none;inline-size:22px;block-size:22px;border-radius:6px;background:#D8DFE9;position:relative}
+.mk-dm-kind::after{content:"";position:absolute;inset:5px 7px;border:1.6px solid #3D5A80;border-radius:3px}
+.mk-dm-villa{background:#DCE5D6}
+.mk-dm-villa::after{inset:7px 5px 5px;border-color:#3F6B4B;border-radius:1px}
+.mk-dm-name{flex:1;min-inline-size:0;display:flex;flex-direction:column}
+.mk-dm-name b{font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-dm-name small{font-size:8.5px;color:#615848;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-dm-row em{flex:none;font-style:normal;font-size:8.5px;font-weight:600;padding:2px 7px;border-radius:999px}
+.mk-dm-row em[data-tone=go]{background:#D8DFE9;color:#3D5A80}
+.mk-dm-row em[data-tone=wait]{background:#EEDFBD;color:#7A5A14}
+.mk-dm-row em[data-tone=done]{background:#DCE5D6;color:#3F6B4B}
+
+/* phone mockup: demo coffee app */
+.mk .mk-phone-frame{position:relative}
+.mk-pm{position:relative;block-size:100%;border-radius:24px;overflow:hidden;background:#F7F3EC;display:flex;flex-direction:column;gap:8px;padding:30px 11px 11px;color:#2B2520;font-size:10px;text-align:start}
+.mk-pm-island{position:absolute;inset-block-start:8px;inset-inline:50%;translate:-50% 0;inline-size:52px;block-size:14px;border-radius:10px;background:#1C1C1E}
+[dir=rtl] .mk-pm-island{translate:50% 0}
+.mk-pm-head{display:flex;flex-direction:column}
+.mk-pm-head small{font-size:8.5px;color:#7A6E60}
+.mk-pm-head b{font-size:16px;font-family:var(--mk-font-head);color:#4A6B53}
+.mk-pm-search{padding:6px 9px;border-radius:9px;background:#fff;border:1px solid #E6DED2;color:#9A8E80;font-size:8.5px}
+.mk-pm-cats{display:flex;gap:5px}
+.mk-pm-cats span{padding:3px 9px;border-radius:999px;background:#EDE6DA;font-size:8.5px;color:#5A4F44}
+.mk-pm-cats span.on{background:#4A6B53;color:#fff}
+.mk-pm-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.mk-pm-item{display:flex;flex-direction:column;gap:2px;padding:7px;border-radius:11px;background:#fff;border:1px solid #EBE3D7}
+.mk-pm-item b{font-size:9.5px}
+.mk-pm-item small{font-size:8.5px;color:#4A6B53;font-weight:600}
+.mk-pm-cup{display:block;block-size:44px;border-radius:8px;margin-block-end:3px;position:relative;background:#E9DFD0}
+.mk-pm-cup::after{content:"";position:absolute;inset-inline:32%;inset-block:22% 14%;border-radius:3px 3px 9px 9px;background:#8B6248;box-shadow:inset 0 5px 0 #E8D7BF}
+.mk-pm-cup.c1{background:#E4E9DD}.mk-pm-cup.c1::after{background:#A0714F}
+.mk-pm-cup.c2{background:#EADCCF}.mk-pm-cup.c2::after{background:#6E4A36}
+.mk-pm-cup.c3{background:#DDE3E8}.mk-pm-cup.c3::after{background:#5B3E2E;box-shadow:none;border-radius:4px 4px 3px 3px}
+.mk-pm-cart{margin-block-start:auto;display:flex;align-items:center;justify-content:space-between;padding:8px 11px;border-radius:11px;background:#4A6B53;color:#fff}
+.mk-pm-cart b{font-size:10px}.mk-pm-cart small{font-size:9px;opacity:.9}
+/* landing features grid (FeatureList also uses .mk-features) */
+.mk-landing .mk-features{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-block-start:8px}
+@media (max-width:980px){.mk-landing .mk-features{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.mk-landing .mk-features{grid-template-columns:1fr}}
+/* the phone hangs off the laptop's edge; the dashboard keeps its content clear of it */
+@media (min-width:601px){
+  .mk-landing .mk-laptop{margin-inline-end:72px}
+  .mk-landing .mk-dm-main{padding-inline-end:26%}
+}
+.mk-pm{gap:7px;padding-block-end:9px}
+.mk-pm-cup{block-size:36px}
+.mk-pm-grid{gap:6px}

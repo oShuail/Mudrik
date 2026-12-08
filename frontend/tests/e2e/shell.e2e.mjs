@@ -5,13 +5,14 @@ await scenario('landing and platform shell', 9339, async (b, expect) => {
   const account = await newClient();
   await signInBrowser(b, account, (await fixtureProject(account.token)).id);  // a project, so the workspace shows a prototype
   await b.goto(BASE + '/');
-  expect(await b.evaluate(`document.querySelector('.mk-hero h1')?.textContent.includes('تطبيق تفاعلي')`), 'landing hero in Arabic');
+  expect(await b.evaluate(`document.querySelector('.mk-hero h1')?.textContent.includes('قبل أن تبدأ التنفيذ')`), 'landing hero in Arabic, for companies');
   expect(await b.evaluate(`document.documentElement.dir`) === 'rtl', 'Arabic page is RTL');
-  expect(await b.evaluate(`[...document.querySelectorAll('.mk-hero-cta a')].some(a => a.getAttribute('href') === '/workspace')`), 'start CTA opens the workspace');
+  expect(await b.evaluate(`[...document.querySelectorAll('.mk-hero-cta a')].some(a => a.getAttribute('href') === '/register-company')`), 'hero CTA opens company registration');
+  expect(await b.evaluate(`getComputedStyle(document.querySelector('.mk-hero-cta .mk-btn-primary')).color`) === 'rgb(255, 255, 255)', 'primary button text is white');
   const bg = await b.evaluate(`getComputedStyle(document.querySelector('.mk')).getPropertyValue('--mk-bg').trim()`);
   expect(bg.toUpperCase() === '#E8DFD0', 'platform background token is #E8DFD0 (linen)');
   await b.click('.mk-landing-actions .mk-chip'); await sleep(300);
-  expect(await b.evaluate(`document.documentElement.dir === 'ltr' && document.querySelector('.mk-hero h1').textContent.startsWith('Turn your idea')`), 'English toggle switches to LTR');
+  expect(await b.evaluate(`document.documentElement.dir === 'ltr' && document.querySelector('.mk-hero h1').textContent.startsWith('Your clients see')`), 'English toggle switches to LTR');
   await b.goto(BASE + '/workspace');
   expect(await b.evaluate(`document.documentElement.dir`) === 'ltr', 'language choice is kept across pages');
   await b.click('.mk-topbar .mk-chip'); await sleep(300);

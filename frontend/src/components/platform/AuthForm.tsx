@@ -64,7 +64,7 @@ export default function AuthForm({mode}: {mode: 'signin' | 'signup'}) {
           <a className="mk-btn mk-btn-ghost" href={other + keepNext}>
             <Icon name={mode === 'signin' ? 'plus' : 'user'} size={18} />{mode === 'signin' ? a.signUp : a.signIn}
           </a>
-          <p className="mk-note"><Icon name="building" size={14} />{a.studioNote} <a href="/register-company" data-action="register-company">{a.registerLink}</a></p>
+          <p className="mk-note mk-note-center"><Icon name="building" size={14} />{a.studioNote} <a href="/register-company" data-action="register-company">{a.registerLink}</a></p>
         </section>
       </main>
     </div>
