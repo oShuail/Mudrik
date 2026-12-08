@@ -9,6 +9,7 @@ import {isMudrik, isStudio, loginUrl, signOut, useUser} from '../../lib/auth';
 import {ShellLangContext, usePlatformLang} from '../../lib/usePlatformLang';
 import type {PlatformText} from '../../lib/platformText';
 import {LoadingBlock, TopProgress} from './Loading';
+import {GUIDE_TEXT} from '../../lib/guideText';
 
 export type NavKey = keyof PlatformText['nav'];
 
@@ -24,6 +25,7 @@ const CLIENT_NAV: {key: NavKey; icon: string; href: string | null}[] = [
 const STUDIO_NAV: typeof CLIENT_NAV = [{key: 'company', icon: 'dashboard', href: '/company'}];
 const MUDRIK_NAV: typeof CLIENT_NAV = [{key: 'admin', icon: 'gauge', href: '/admin'}];
 const STUDIO_HIDDEN = new Set<NavKey>(['projects', 'chat', 'preview', 'editor', 'versions', 'proposal']);
+const PROJECT_PAGES = new Set<NavKey>(['chat', 'preview', 'editor', 'versions', 'proposal']);
 const FOOT_NAV: typeof CLIENT_NAV = [{key: 'settings', icon: 'settings', href: '/settings'}];
 
 export const COLLAPSE_KEY_NAME = 'mudrik.platform.sidebar';
@@ -92,7 +94,9 @@ export default function AppShell({active, requires, children}: {active: NavKey; 
           </button>
         </div>
         <nav className="mk-nav">
-          <ul>{CLIENT_NAV.filter(n => !((isStudio(user) || isMudrik(user)) && STUDIO_HIDDEN.has(n.key))).map(item)}</ul>
+          <ul>{CLIENT_NAV.filter(n => !PROJECT_PAGES.has(n.key) && !((isStudio(user) || isMudrik(user)) && STUDIO_HIDDEN.has(n.key))).map(item)}</ul>
+          {!(isStudio(user) || isMudrik(user)) && <><p className="mk-nav-group">{GUIDE_TEXT[lang].navProject}</p>
+            <ul>{CLIENT_NAV.filter(n => PROJECT_PAGES.has(n.key)).map(item)}</ul></>}
           {(!user || isStudio(user)) && <><p className="mk-nav-group">{t.companyGroup}</p><ul>{STUDIO_NAV.map(item)}</ul></>}
           {isMudrik(user) && <><p className="mk-nav-group">{t.mudrikGroup}</p><ul>{MUDRIK_NAV.map(item)}</ul></>}
           <ul className="mk-nav-foot">{FOOT_NAV.map(item)}</ul>

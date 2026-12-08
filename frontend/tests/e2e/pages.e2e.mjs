@@ -78,11 +78,12 @@ await scenario('platform pages', 9338, async (b, expect) => {
   // proposal: real spec + scope report; sending is behind the review checkbox (full flow in proposal.e2e.mjs)
   await b.goto(BASE + '/proposal');
   await b.waitFor(`document.querySelector('.mk-big')`);
-  const cols = await b.evaluate(`[...document.querySelectorAll('.mk-feature-col')].map(c => c.querySelectorAll('.mk-flist li').length)`);
-  expect(cols.join() === '12,1,0', 'features grouped included / needs review / out of scope: ' + cols.join());
+  const cols = await b.evaluate(`['approved', 'review', 'closed'].map(t => document.querySelectorAll('.mk-features-group[data-tone=' + t + '] li').length)`);
+  expect(cols.join() === '12,1,0', 'features grouped included / needs review / out of scope (empty groups hidden): ' + cols.join());
   expect(await b.evaluate(`document.querySelector('.mk-big').textContent.includes('26,752')`), 'estimate comes from the scope API');
   expect(await b.evaluate(`!document.querySelector('.mk-submit input').disabled && document.querySelector('.mk-submit .mk-btn-primary').disabled`), 'review checkbox enabled, send disabled until it is ticked');
-  expect(await b.evaluate(`document.querySelector('.mk-track li[data-status=now] strong')?.textContent`) === 'التعديلات', 'progress tracker: editing = edits stage');
+  expect(await b.evaluate(`document.querySelector('[data-section=next-step] li[data-status=now] .mk-guide-label')?.textContent`) === 'جرّب وعدّل', 'next-step bar: editing = "try and edit" stage');
+  expect(await b.evaluate(`!!document.querySelector('[data-section=next-step] [data-action=next-step]')`), 'next-step bar offers the one next action');
 
   // company: a client account sees the studio-only message, never the inbox
   await b.goto(BASE + '/company');

@@ -3,6 +3,7 @@
 // as a new version, or undo the last edit. All through the existing versions/undo/restore API.
 import {useCallback, useEffect, useState} from 'react';
 import AppShell from '../../components/platform/AppShell';
+import ProjectGuide from '../../components/platform/ProjectGuide';
 import Icon from '../../components/platform/Icon';
 import PhonePreview from '../../components/platform/PhonePreview';
 import {EmptyState, PageHeader, ProjectGate, appName} from '../../components/platform/PageParts';
@@ -51,6 +52,7 @@ function Versions() {
         </button>
       )} />
       <ProjectGate status={status} error={error}>
+        {session && <ProjectGuide sector="app_maker" state={session.state} href={session.state === 'declined' ? undefined : '/proposal'} />}
         {!session?.spec ? (
           <EmptyState icon="history" title={appName(session?.spec) || p.projects.unnamed} body={p.common.noPrototype}>
             <a className="mk-btn mk-btn-primary mk-btn-sm" href="/workspace"><Icon name="chat" size={18} />{p.common.goChat}</a>

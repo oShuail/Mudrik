@@ -8,6 +8,7 @@ import AppShell from '../../components/platform/AppShell';
 import Icon from '../../components/platform/Icon';
 import {PageHeader} from '../../components/platform/PageParts';
 import NeedsBoard from '../../components/realestate/NeedsBoard';
+import ProjectGuide from '../../components/platform/ProjectGuide';
 import HouseViewer from '../../components/realestate/house/HouseViewer';
 import {Dots, LoadingBlock, Spinner} from '../../components/platform/Loading';
 import {ApiError} from '../../lib/api';
@@ -93,6 +94,17 @@ function Brief() {
         view.spec ? <a className="mk-btn mk-btn-ghost mk-btn-sm" href={`/brief/print?id=${encodeURIComponent(view.id)}`} target="_blank" rel="noreferrer" data-action="print"><Icon name="doc" size={16} />{b.print}</a> : null
       } />
       {failure && <p className="mk-card mk-error" role="alert">{failure}</p>}
+      <ProjectGuide sector="real_estate" state={view.state}
+        href={view.state === 'approved' ? `/brief/print?id=${encodeURIComponent(view.id)}` : undefined}
+        onAction={view.state === 'approved' ? undefined : () => {
+          const target = view.state === 'editing' ? 'brief-actions' : 'office-answer';
+          setPanel('chat');
+          setTimeout(() => {
+            const el = document.querySelector<HTMLElement>(`[data-section=${target}]`);
+            el?.scrollIntoView({behavior: 'smooth', block: 'center'});
+            el?.classList.remove('mk-flash'); void el?.offsetWidth; el?.classList.add('mk-flash');
+          }, 60);
+        }} />
       {view.spec && (
         <div className="mk-segment mk-view-switch" role="group" aria-label={b.pageTitle}>
           <button type="button" aria-pressed={panel === 'house'} onClick={() => setPanel('house')}><Icon name="building" size={16} /><span>{b.preview}</span></button>

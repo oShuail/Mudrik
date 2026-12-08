@@ -5,16 +5,18 @@ import {useEffect, useState} from 'react';
 import {useParams} from 'next/navigation';
 import AppShell from '../../../components/platform/AppShell';
 import Icon from '../../../components/platform/Icon';
-import {EmptyState, PageHeader} from '../../../components/platform/PageParts';
+import {EmptyState} from '../../../components/platform/PageParts';
 import {ApiError, createIntakeSession, getStudio, type Studio} from '../../../lib/api';
 import {BRIEF_PAGE, startBrief} from '../../../lib/brief';
 import {isMudrik, isStudio, loginUrl, useUser} from '../../../lib/auth';
 import {PICKED_STUDIO, openProject} from '../../../lib/projects';
 import {useShellLang} from '../../../lib/usePlatformLang';
 import {LoadingBlock} from '../../../components/platform/Loading';
+import {GUIDE_TEXT} from '../../../lib/guideText';
 
 function Start() {
-  const {a} = useShellLang();
+  const {a, lang} = useShellLang();
+  const g = GUIDE_TEXT[lang];
   const slug = String(useParams().slug ?? '');
   const {user, ready} = useUser();
   const [studio, setStudio] = useState<Studio | null | 'missing'>(null);
@@ -43,25 +45,31 @@ function Start() {
   if (studio === 'missing') return <EmptyState icon="building" title={a.unknownStudio} body={a.unknownStudioBody} />;
   if (!studio || !ready) return <div className="mk-page mk-page-narrow"><LoadingBlock /></div>;
   const here = `/start/${slug}`;
+  const kind = studio.sector === 'real_estate' ? 'real_estate' : 'app_maker';
   return (
-    <div className="mk-page mk-page-narrow">
-      <PageHeader title={a.startTitle(studio.name)} subtitle={a.startBody} />
-      <section className="mk-card mk-empty">
-        <span className="mk-feature-icon"><Icon name="building" size={24} /></span>
-        <h2><bdi>{studio.name}</bdi></h2>
-        {studio.summary && <p className="mk-muted"><bdi>{studio.summary}</bdi></p>}
+    <div className="mk-page mk-page-narrow mk-start-page">
+      <section className="mk-card mk-start-hero">
+        <span className="mk-studio-mark mk-studio-mark-lg" aria-hidden="true">{studio.name.trim().slice(0, 1)}</span>
+        <p className="mk-label">{g.start.kinds[kind].name}</p>
+        <h1><bdi>{studio.name}</bdi></h1>
+        {studio.summary && (
+          <details className="mk-start-about">
+            <summary><bdi>{studio.summary}</bdi></summary>
+          </details>
+        )}
+        <ol className="mk-how">{g.start.how.map((h, i) => <li key={h}><span>{i + 1}</span>{h}</li>)}</ol>
         {!user ? (
           <div className="mk-empty-actions">
-            <a className="mk-btn mk-btn-primary mk-btn-sm" href={`/signup?next=${encodeURIComponent(here)}`}>{a.signUp}</a>
-            <a className="mk-btn mk-btn-ghost mk-btn-sm" href={loginUrl(here)}>{a.signIn}</a>
+            <a className="mk-btn mk-btn-primary" href={`/signup?next=${encodeURIComponent(here)}`}>{a.signUp}<Icon name="arrow" size={18} /></a>
+            <a className="mk-btn mk-btn-ghost" href={loginUrl(here)}>{a.signIn}</a>
           </div>
         ) : isStudio(user) || isMudrik(user) ? <p className="mk-muted">{a.clientOnlyBody}</p> : (
           <div className="mk-empty-actions">
-            <button type="button" className="mk-btn mk-btn-primary mk-btn-sm" data-action="start-project" disabled={busy} onClick={start}>
-              <Icon name="plus" size={18} />{a.startButton}</button>
+            <button type="button" className="mk-btn mk-btn-primary" data-action="start-project" disabled={busy} onClick={start}>
+              {g.start.go(kind)}<Icon name="arrow" size={18} /></button>
           </div>
         )}
-        {studio.sector !== 'real_estate' && <p className="mk-note"><Icon name="chat" size={14} />{a.chatOnHold}</p>}
+        {kind !== 'real_estate' && <p className="mk-note"><Icon name="chat" size={14} />{a.chatOnHold}</p>}
         {error && <p className="mk-login-warn" role="alert">{error}</p>}
       </section>
     </div>

@@ -7,7 +7,8 @@ import {useEffect, useState} from 'react';
 import {ApiError, downloadMyExport, getMySubmission, reopenProposal, submitProposal, withdrawProposal, type MySubmission} from '../../lib/api';
 import AppShell from '../../components/platform/AppShell';
 import Icon from '../../components/platform/Icon';
-import ProjectJourney from '../../components/platform/ProjectJourney';
+import ProjectGuide from '../../components/platform/ProjectGuide';
+import FeatureList from '../../components/platform/FeatureList';
 import {EmptyState, PageHeader, ProjectGate, StateBadge, appName} from '../../components/platform/PageParts';
 import type {Feature} from '../../lib/contracts';
 import {useCurrentProject} from '../../lib/projects';
@@ -92,7 +93,13 @@ function Proposal() {
           </EmptyState>
         ) : (
           <>
-            <ProjectJourney state={session.state} />
+            <ProjectGuide sector="app_maker" state={session.state}
+              href={state === 'declined' ? '/projects' : undefined}
+              onAction={state === 'declined' ? undefined : () => {
+                const el = document.querySelector<HTMLElement>(canSend ? '.mk-submit' : '.mk-banner');
+                el?.scrollIntoView({behavior: 'smooth', block: 'center'});
+                el?.classList.remove('mk-flash'); void el?.offsetWidth; el?.classList.add('mk-flash');
+              }} />
             {sub && (sent || sub.status === 'withdrawn' || sub.decision) && (
               <section className={`mk-card mk-banner mk-banner-${sub.status}`} role="status">
                 <h2 className="mk-card-title"><Icon name={sub.status === 'approved' ? 'check' : sub.status === 'declined' ? 'close' : 'doc'} size={18} />{r.status[sub.status]}</h2>
@@ -143,33 +150,8 @@ function Proposal() {
                 </section>
 
                 <section className="mk-card">
-                  <h2 className="mk-card-title">{r.features} · {spec.features.length}</h2>
-                  <div className="mk-feature-cols">
-                    {groups.map(([title, list, tone]) => (
-                      <div key={title} className="mk-feature-col">
-                        <p className="mk-label"><span className={`mk-badge mk-badge-${tone}`}>{title} · {list.length}</span></p>
-                        {list.length === 0 ? <p className="mk-muted">{r.noneHere}</p> : (
-                          <ul className="mk-flist">
-                            {list.map(x => {
-                              const fe = feasibility.get(x.catalog_id ?? x.title ?? '');
-                              return (
-                                <li key={x.id}>
-                                  <strong><bdi>{featureName(x)}</bdi></strong>
-                                  <span className="mk-flist-tags">
-                                    {x.priority && <span className="mk-badge">{L.priority[x.priority]}</span>}
-                                    {x.source && x.source !== 'client' && <span className="mk-badge">{L.source[x.source]}</span>}
-                                    {fe && fe.status !== 'supported' && (
-                                      <span className={`mk-badge mk-badge-${fitTone(fe.status)}`} title={fe.reason}>{L.feasibility[fe.status] ?? fe.status}</span>
-                                    )}
-                                  </span>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        )}
-                      </div>
-                    ))}
-                  </div>
+                  <h2 className="mk-card-title">{r.features} <span className="mk-count">{spec.features.length}</span></h2>
+                  <FeatureList features={spec.features} feasibility={scope?.feasibility} />
                 </section>
 
                 <section className="mk-card">

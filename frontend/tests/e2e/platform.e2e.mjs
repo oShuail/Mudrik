@@ -74,9 +74,9 @@ await scenario('platform: register, pending, AI context, Mudrik accepts', 9345, 
   const link = await b.evaluate(`document.querySelector('[data-section=client-link] input').value`);
   await b.evaluate(`localStorage.clear()`);
   await b.goto(link);
-  await b.waitFor(`document.querySelector('.mk-empty h2')?.textContent.includes('${NAME}')`);
+  await b.waitFor(`document.querySelector('.mk-start-hero h1')?.textContent.includes('${NAME}')`);
   expect(await b.evaluate(`document.body.textContent.includes('Starbucks')`), 'the link shows the company and its summary');
-  const signin = await b.evaluate(`[...document.querySelectorAll('.mk-empty a')].map(x => x.getAttribute('href')).find(h => h.startsWith('/login'))`);
+  const signin = await b.evaluate(`[...document.querySelectorAll('.mk-start-hero a')].map(x => x.getAttribute('href')).find(h => h.startsWith('/login'))`);
   expect(signin === `/login?next=${encodeURIComponent('/start/' + SLUG)}`, 'signed out: sign-in comes back to the same link');
   const client = await newClient();
   await b.goto(BASE + '/login?next=' + encodeURIComponent('/start/' + SLUG));

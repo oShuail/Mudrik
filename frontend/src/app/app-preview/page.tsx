@@ -2,6 +2,7 @@
 // App preview: the open project's prototype, full size, on a phone or tablet frame.
 import {useState} from 'react';
 import AppShell from '../../components/platform/AppShell';
+import ProjectGuide from '../../components/platform/ProjectGuide';
 import Icon from '../../components/platform/Icon';
 import PhonePreview, {type Device} from '../../components/platform/PhonePreview';
 import {EmptyState, PageHeader, ProjectGate, StateBadge, appName} from '../../components/platform/PageParts';
@@ -31,6 +32,7 @@ function Preview() {
         </>
       )} />
       <ProjectGate status={status} error={error}>
+        {session && <ProjectGuide sector="app_maker" state={session.state} href={session.state === 'declined' ? undefined : '/proposal'} />}
         {!spec ? (
           <EmptyState icon="phone" title={appName(spec) || p.projects.unnamed} body={p.common.noPrototype}>
             <a className="mk-btn mk-btn-primary mk-btn-sm" href="/workspace"><Icon name="chat" size={18} />{p.common.goChat}</a>

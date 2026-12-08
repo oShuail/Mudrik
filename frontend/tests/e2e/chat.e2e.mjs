@@ -5,8 +5,9 @@ import {BASE, STUDIO, newClient, scenario, signInBrowser, sleep} from './cdp.mjs
 await scenario('chat without a provider', 9345, async (b, expect) => {
   await signInBrowser(b, await newClient());
   await b.goto(BASE + '/workspace');
-  await b.waitFor(`document.querySelector('[data-action=studio] option[value="${STUDIO}"]')`);
-  await b.fill('[data-action=studio]', STUDIO);
+  // new project: 1 kind (App is picked by default), 2 the studio card, 3 start
+  await b.waitFor(`document.querySelector('[data-action=studio] [data-studio="${STUDIO}"]')`);
+  await b.click(`[data-action=studio] [data-studio="${STUDIO}"]`);
   // the chat box appears once the new-chat session exists; retry the click once if it landed before hydration
   await b.click('[data-action=new-chat]');
   await b.waitFor(`document.querySelector('.mk-composer input')`, 4000).catch(async () => {

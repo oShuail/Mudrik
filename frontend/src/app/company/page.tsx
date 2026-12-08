@@ -6,11 +6,14 @@
 // reason. Onboarding: catalog CSV import, hourly rates, past projects, settings and what the studio
 // builds for the AI chat. A company has one sector; a new company is "pending" until a Mudrik admin
 // accepts it (it can set up meanwhile, and clients cannot see it).
-import {useCallback, useEffect, useState, type FormEvent} from 'react';
+import {useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import AppShell from '../../components/platform/AppShell';
 import Icon from '../../components/platform/Icon';
 import PhonePreview from '../../components/platform/PhonePreview';
 import ContextEditor from '../../components/platform/ContextEditor';
+import SetupGuide, {type SetupStep} from '../../components/platform/SetupGuide';
+import FeatureList from '../../components/platform/FeatureList';
+import {GUIDE_TEXT} from '../../lib/guideText';
 import OfficeReview from '../../components/realestate/OfficeReview';
 import OfficeSettings from '../../components/realestate/OfficeSettings';
 import {PageHeader, appName} from '../../components/platform/PageParts';
@@ -109,17 +112,7 @@ function Review({id, onChanged}: {id: string; onChanged: () => void}) {
 
         <section className="mk-card">
           <h2 className="mk-card-title">{r.features} · <bdi>{spec.features.length}</bdi> · {r.screens} · <bdi>{spec.screens.length}</bdi></h2>
-          <ul className="mk-flist">
-            {byImportance(spec.features).map(x => (
-              <li key={x.id}>
-                <strong><bdi>{featureName(x)}</bdi></strong>
-                <span className="mk-flist-tags">
-                  {x.priority && <span className="mk-badge">{L.priority[x.priority]}</span>}
-                  {x.status !== 'included' && <span className="mk-badge mk-badge-review">{x.status === 'excluded' ? r.excluded : r.review}</span>}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <FeatureList features={spec.features} feasibility={scope.feasibility} />
         </section>
 
         <section className="mk-card">
@@ -377,15 +370,32 @@ function Onboarding({profile, reload}: {profile: CompanyProfile; reload: () => v
   );
 }
 
+/** One settings section of the dashboard: closed by default, opened by its summary or the setup guide. */
+function Fold({id, title, icon, done, open, onToggle, children}: {
+  id: string; title: string; icon: string; done: boolean; open: boolean; onToggle: (open: boolean) => void; children: ReactNode;
+}) {
+  return (
+    <details className="mk-fold" id={id} open={open} onToggle={e => onToggle((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary>
+        <span className="mk-fold-icon"><Icon name={icon} size={18} /></span>
+        <strong>{title}</strong>
+        <span className={`mk-fold-state${done ? ' is-done' : ''}`}><Icon name={done ? 'check' : 'pen'} size={14} /></span>
+        <span className="mk-fold-chevron" aria-hidden="true" />
+      </summary>
+      <div className="mk-fold-body">{children}</div>
+    </details>
+  );
+}
+
 /** The studio's client link (/start/<slug>): a client opens it, signs in or signs up, and starts a
  * project with this studio, priced with its catalog and with its AI context in the chat. */
-function ClientLink({slug, accepted}: {slug: string; accepted: boolean}) {
+function ClientLink({slug, accepted, onCopied}: {slug: string; accepted: boolean; onCopied?: () => void}) {
   const {a} = useShellLang();
   const [url, setUrl] = useState(`/start/${slug}`);
   const [copied, setCopied] = useState(false);
   useEffect(() => { setUrl(`${window.location.origin}/start/${slug}`); }, [slug]);
   const copy = async () => {
-    try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); }
+    try { await navigator.clipboard.writeText(url); setCopied(true); onCopied?.(); setTimeout(() => setCopied(false), 2000); }
     catch { /* clipboard blocked: the link is selectable */ }
   };
   return (
@@ -419,20 +429,46 @@ function Company() {
   const loadProfile = useCallback(() => { getProfile().then(setProfile).catch(e => setFailure(errorText(e))); }, []);
   useEffect(() => { load(); loadProfile(); }, [load, loadProfile]);
 
+  const g = GUIDE_TEXT[lang];
+  const [open, setOpen] = useState<string | null>(null);
+  const [shared, setShared] = useState(false);
+  const reviewRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (profile) setShared(window.localStorage.getItem(`mudrik.linkShared.${profile.slug}`) === '1'); }, [profile]);
+  const markShared = () => { if (profile) window.localStorage.setItem(`mudrik.linkShared.${profile.slug}`, '1'); setShared(true); };
+  const openSection = (target: string) => {
+    setOpen(target);
+    setTimeout(() => document.getElementById(target)?.scrollIntoView({behavior: 'smooth', block: 'start'}), 60);
+  };
+  const choose = (id: string) => {
+    setSelected(id);
+    setTimeout(() => reviewRef.current?.scrollIntoView({behavior: 'smooth', block: 'start'}), 80);
+  };
+
   const count = (s: string) => rows.filter(r => r.status === s).length;
   const stats: [string, string, number][] = [
     ['doc', c.pending, count('submitted')], ['eye', c.inReview, count('in_review')],
     ['check', c.approved, count('approved')], ['history', c.changes, count('changes_requested')],
   ];
+  const office = profile?.sector === 'real_estate';
+  const ctxDone = !!profile && !!(profile.context.summary && profile.context.can_do.length);
+  const steps: SetupStep[] = !profile ? [] : [
+    {key: 'context', ...g.setup.items.context, done: ctxDone, target: 'set-ai'},
+    ...(office ? [
+      {key: 'fee', ...g.setup.items.fee, done: !!profile.settings?.design_fee, target: 'set-office'},
+    ] : [
+      {key: 'catalog', ...g.setup.items.catalog, done: profile.catalog_count > 0 && !profile.catalog_source.startsWith('Sample'), target: 'set-catalog'},
+      {key: 'past', ...g.setup.items.past, done: profile.past_projects.some(x => !x.demo_data), target: 'set-catalog'},
+    ]),
+    {key: 'link', ...g.setup.items.link, done: shared, target: 'set-link'},
+  ];
+  const fold = (id: string) => ({open: open === id, onToggle: (o: boolean) => setOpen(o ? id : (open === id ? null : open))});
 
   return (
-    <div className="mk-page">
-      <PageHeader title={t.nav.company} subtitle={c.subtitle} />
-      <div className="mk-studio-bar mk-no-print">
-        <p className="mk-muted">{c.signedInAs} <bdi dir="ltr">{user?.email}</bdi>{profile && <> · <bdi>{profile.name}</bdi></>}</p>
-        {profile && <span className="mk-badge" data-sector={profile.sector}>
-          <Icon name={profile.sector === 'real_estate' ? 'building' : 'phone'} size={14} /> {a.reg.sectors[profile.sector]}</span>}
-      </div>
+    <div className="mk-page mk-company">
+      <PageHeader title={profile?.name || t.nav.company} subtitle={c.signedInAs + ' ' + (user?.email ?? '')} actions={profile && (
+        <span className="mk-badge" data-sector={profile.sector}>
+          <Icon name={profile.sector === 'real_estate' ? 'building' : 'phone'} size={14} /> {a.reg.sectors[profile.sector]}</span>
+      )} />
       {failure && <p className="mk-card mk-error" role="alert">{failure}</p>}
       {profile && profile.status !== 'approved' && (
         <section className="mk-card mk-status-banner" data-tone={profile.status} data-section="studio-status">
@@ -445,53 +481,69 @@ function Company() {
         </section>
       )}
 
-      <ul className="mk-stats mk-no-print">
-        {stats.map(([icon, label, n]) => (
-          <li key={label} className="mk-card mk-stat">
-            <span className="mk-feature-icon"><Icon name={icon} size={20} /></span>
-            <span><small>{label}</small><strong><bdi>{n}</bdi></strong></span>
-          </li>
-        ))}
-      </ul>
+      {profile && <SetupGuide steps={steps} onOpen={openSection} />}
 
-      <section className="mk-card mk-inbox mk-no-print">
-        <h2 className="mk-card-title">{c.inbox} · <bdi>{rows.length}</bdi></h2>
+      <section className="mk-card mk-inbox mk-no-print" data-section="inbox">
+        <div className="mk-card-head">
+          <h2 className="mk-card-title"><Icon name="doc" size={18} />{g.inbox.title} <span className="mk-count">{rows.length}</span></h2>
+          <ul className="mk-stat-chips">
+            {stats.map(([icon, label, n]) => (
+              <li key={label} data-zero={n === 0 || undefined}><Icon name={icon} size={14} />{label} <strong><bdi>{n}</bdi></strong></li>
+            ))}
+          </ul>
+        </div>
         <div className="mk-table" role="table" aria-label={c.inbox}>
           <div role="row" className="mk-table-head">{c.cols.map(col => <span role="columnheader" key={col}>{col}</span>)}</div>
           {rows.length === 0 ? (
             <div role="row" className="mk-table-empty">
               <span role="cell">
-                <Icon name="doc" size={22} />
-                <strong>{c.inboxEmpty}</strong>
-                <small>{c.inboxNone}</small>
+                <Icon name="doc" size={26} />
+                <strong>{g.inbox.empty}</strong>
+                <small>{g.inbox.emptyBody}</small>
+                {profile && <button type="button" className="mk-btn mk-btn-primary mk-btn-sm" onClick={() => openSection('set-link')}>{g.setup.items.link.title}</button>}
               </span>
             </div>
           ) : rows.map(row => (
-            <button key={row.id} type="button" role="row" className="mk-row-btn" aria-pressed={selected === row.id} onClick={() => setSelected(row.id)}>
+            <button key={row.id} type="button" role="row" className="mk-row-btn" aria-pressed={selected === row.id} data-status={row.status} onClick={() => choose(row.id)}>
               <span role="cell"><strong><bdi>{row.app_name || p.projects.unnamed}</bdi></strong>
                 <small><bdi>v{row.version}</bdi> · <bdi>{num(row.estimate.sar_min, lang)}–{num(row.estimate.sar_max, lang)}</bdi> {f.proposal.sar}</small></span>
               <span role="cell"><span className={`mk-badge mk-badge-${fitTone(row.budget_fit)}`}>{L.fit[row.budget_fit] ?? row.budget_fit}</span></span>
-              <span role="cell"><bdi>{c.flags(row.risk_flags)}</bdi></span>
-              <span role="cell"><bdi>{c.days(row.days_waiting)}</bdi></span>
+              <span role="cell" className="mk-row-flags"><Icon name="layers" size={14} /><bdi>{c.flags(row.risk_flags)}</bdi></span>
+              <span role="cell" className="mk-row-wait"><Icon name="history" size={14} /><bdi>{c.days(row.days_waiting)}</bdi></span>
               <span role="cell"><span className={`mk-badge mk-badge-${STATUS_TONE[row.status]}`}>{c.statusLabel[row.status]}</span></span>
             </button>
           ))}
         </div>
+        {rows.length > 0 && !selected && <p className="mk-note mk-inbox-hint"><Icon name="arrow" size={14} />{g.inbox.pick}</p>}
       </section>
 
-      <section className="mk-review">
-        {selected ? (rows.find(x => x.id === selected)?.sector === 'real_estate'
-          ? <OfficeReview id={selected} onChanged={load} />
-          : <Review id={selected} onChanged={load} />) : rows.length > 0 && <p className="mk-muted mk-no-print">{c.pick}</p>}
+      <section className="mk-review" ref={reviewRef}>
+        {selected && (rows.find(x => x.id === selected)?.sector === 'real_estate'
+          ? <OfficeReview key={selected} id={selected} onChanged={load} />
+          : <Review key={selected} id={selected} onChanged={load} />)}
       </section>
 
-      {profile && <ClientLink slug={profile.slug} accepted={profile.status === 'approved'} />}
-
-      {profile && <ContextEditor value={profile.context} editable={profile.role === 'admin'}
-        onSave={async v => { await saveContext(v); loadProfile(); }} />}
-      {profile && (profile.sector === 'real_estate'
-        ? <OfficeSettings profile={profile} reload={loadProfile} />
-        : <Onboarding profile={profile} reload={loadProfile} />)}
+      {profile && (
+        <section className="mk-settings mk-no-print" aria-label={g.setup.sections}>
+          <h2 className="mk-section-title">{g.setup.sections}</h2>
+          <Fold id="set-ai" title={a.ctx.title} icon="spark" done={ctxDone} {...fold('set-ai')}>
+            <ContextEditor value={profile.context} editable={profile.role === 'admin'}
+              onSave={async v => { await saveContext(v); loadProfile(); }} />
+          </Fold>
+          {office ? (
+            <Fold id="set-office" title={g.setup.items.fee.title} icon="settings" done={!!profile.settings?.design_fee} {...fold('set-office')}>
+              <OfficeSettings profile={profile} reload={loadProfile} />
+            </Fold>
+          ) : (
+            <Fold id="set-catalog" title={c.onboarding} icon="layers" done={steps.filter(x => x.target === 'set-catalog').every(x => x.done)} {...fold('set-catalog')}>
+              <Onboarding profile={profile} reload={loadProfile} />
+            </Fold>
+          )}
+          <Fold id="set-link" title={a.share.title} icon="user" done={shared} {...fold('set-link')}>
+            <ClientLink slug={profile.slug} accepted={profile.status === 'approved'} onCopied={markShared} />
+          </Fold>
+        </section>
+      )}
     </div>
   );
 }

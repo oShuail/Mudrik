@@ -9,6 +9,7 @@ import {listMyProjects, type ProjectSummary} from '../../lib/api';
 import {BRIEF_PAGE} from '../../lib/brief';
 import {closeProject, currentProjectId, openProject, stateGroup, type StateGroup} from '../../lib/projects';
 import {useShellLang} from '../../lib/usePlatformLang';
+import {GUIDE_TEXT, nextFor} from '../../lib/guideText';
 import {LoadingBlock} from '../../components/platform/Loading';
 
 type Row = ProjectSummary;
@@ -67,26 +68,31 @@ function Projects() {
           </EmptyState>
         ) : shown.length === 0 ? <p className="mk-muted">{p.projects.noMatch}</p> : (
           <ul className="mk-project-grid">
-            {shown.map(r => (
-              <li key={r.id} className="mk-card mk-project" data-current={r.id === current}>
-                <div className="mk-project-art"><Icon name={r.sector === 'real_estate' ? 'building' : 'folder'} size={40} /></div>
-                <div className="mk-project-body">
-                  <h2><bdi>{r.app_name || p.projects.unnamed}</bdi></h2>
-                  <p className="mk-muted">
-                    {r.studio && <><bdi>{r.studio.name}</bdi> · </>}{r.version ? `v${r.version}` : '—'} · {p.projects.created} <bdi>{date(r.created_at)}</bdi>
-                  </p>
-                </div>
-                <div className="mk-project-foot">
-                  <StateBadge state={r.state} />
-                  {r.id === current && <span className="mk-badge mk-badge-current">{p.projects.current}</span>}
-                  <span className="mk-project-actions">
-                    <a className="mk-btn mk-btn-ghost mk-btn-xs" href={r.sector === 'real_estate' ? BRIEF_PAGE(r.id) : r.version ? '/app-preview' : '/workspace'} onClick={() => openProject(r.id)}>
-                      {p.projects.open}
+            {shown.map(r => {
+              const sector = r.sector === 'real_estate' ? 'real_estate' : 'app_maker';
+              const next = nextFor(lang, sector, r.state);
+              const href = sector === 'real_estate' ? BRIEF_PAGE(r.id) : r.version ? '/workspace' : '/workspace';
+              return (
+                <li key={r.id} className="mk-card mk-project" data-current={r.id === current} data-sector={sector}>
+                  <div className="mk-project-top">
+                    <span className="mk-project-kind"><Icon name={sector === 'real_estate' ? 'building' : 'phone'} size={20} /></span>
+                    <StateBadge state={r.state} />
+                    {r.id === current && <span className="mk-badge mk-badge-current">{p.projects.current}</span>}
+                  </div>
+                  <div className="mk-project-body">
+                    <h2><bdi>{r.app_name || p.projects.unnamed}</bdi></h2>
+                    <p className="mk-muted">{r.studio && <bdi>{r.studio.name}</bdi>}{r.version ? <> · <bdi>v{r.version}</bdi></> : null}</p>
+                  </div>
+                  <p className="mk-project-next" data-tone={next.tone}><Icon name={next.tone === 'done' ? 'check' : next.tone === 'wait' ? 'history' : 'arrow'} size={14} />{next.title}</p>
+                  <div className="mk-project-foot">
+                    <small className="mk-muted"><bdi>{date(r.created_at)}</bdi></small>
+                    <a className="mk-btn mk-btn-primary mk-btn-xs" href={href} onClick={() => openProject(r.id)}>
+                      {next.tone === 'go' ? GUIDE_TEXT[lang].projects.resume : GUIDE_TEXT[lang].projects.view}<Icon name="arrow" size={14} />
                     </a>
-                  </span>
-                </div>
-              </li>
-            ))}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       {failure && <p className="mk-card mk-error" role="alert">{failure}</p>}

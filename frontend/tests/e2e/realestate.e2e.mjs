@@ -30,9 +30,9 @@ await scenario('real estate: brief, impact card, office approval, PDF', 9346, as
     await b.click('[data-section=sector-switch] [data-sector=real_estate]'); await sleep(300);
   }
   expect(true, 'the AI chat has an App | Villa switch');
-  await b.waitFor(`[...document.querySelectorAll('[data-action=studio] option')].some(o => o.value === '${SLUG}')`, 15000);
-  expect(!(await b.evaluate(`[...document.querySelectorAll('[data-action=studio] option')].some(o => o.value === 'e2e-studio')`)), 'the villa side lists design offices only');
-  await b.fill('[data-action=studio]', SLUG);
+  await b.waitFor(`!!document.querySelector('[data-action=studio] [data-studio="${SLUG}"]')`, 15000);
+  expect(!(await b.evaluate(`!!document.querySelector('[data-action=studio] [data-studio="e2e-studio"]')`)), 'the villa side lists design offices only');
+  await b.click(`[data-action=studio] [data-studio="${SLUG}"]`);
   await b.click('[data-action=new-brief]');
   await b.waitFor(`location.pathname === '/brief' && document.querySelector('[data-action=send-brief]')`, 15000);
   expect(true, 'a new villa brief opens');
