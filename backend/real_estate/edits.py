@@ -17,7 +17,7 @@ from copy import deepcopy
 
 from backend.real_estate import board as board_mod
 from backend.real_estate import program
-from backend.real_estate.brief_schemas import BriefSpec, Floor, Note
+from backend.real_estate.brief_schemas import BriefSpec, Floor, Note, Street
 from backend.real_estate.data import Data
 from backend.real_estate.intake import NUM, _money, _n, extract, language, norm
 
@@ -38,6 +38,7 @@ ROOMS = (  # (pattern, room key, floor); specific rooms first, a plain "room" me
 ROOM_ORDER = [r[1] for r in ROOMS]
 FLOOR_WORDS = ((r'(?:ال)?[أا]رضي|ground|downstairs', 'ground'), (r'(?:ال)?[أا]ول\b|(?:ال)?علوي|first|upstairs', 'first'),
                (r'(?:ال)?ملحق|(?:ال)?سطح|annex|roof', 'upper_annex'), (r'(?:ال)?قبو|basement', 'basement'))
+LAND_WORD = re.compile(r'[أا]رض(?!ي)|plot|\bland\b|شارع|street|زاوي|ركني|corner|\bحي\b|district', re.I)
 DESIGN_AR = {'modern': 'حديث', 'najdi': 'نجدي', 'classic': 'كلاسيك'}
 VAGUE = re.compile(r'مو حاس|مو حاسة|ما حسيت|مو عاجب|ما عجبني|مو مريح|ضيق|ناقص شي|احس فيه شي|أحسه|احسه|'
                    r'something (?:is |feels )?off|not right|doesn.t feel|feels small|too small|cramped|not homely|'
@@ -95,6 +96,39 @@ def _space_by_label(spec: BriefSpec, t: str):
     return None
 
 
+def _land_edit(t: str, spec: BriefSpec) -> dict | None:
+    """The plot changed after the first message: area, dimensions, street width, district."""
+    d = extract(t)
+    land = spec.land
+    area, fr, dp = d.get('area_m2'), d.get('frontage_m'), d.get('depth_m')
+    widths = d.get('street_widths') or []
+    if fr and dp and not area:
+        area = round(fr * dp, 1)
+    scaled = False
+    if area and not (fr and dp) and land.frontage_m and land.depth_m:
+        old = land.area_m2 or land.frontage_m * land.depth_m
+        k = (area / old) ** .5   # same shape as before, so the plan still has a front and a depth
+        fr, dp, scaled = round(land.frontage_m * k * 2) / 2, round(land.depth_m * k * 2) / 2, True
+    if not (area or fr or widths or d.get('district')):
+        return None
+    op = {'op': 'land', 'area_m2': area, 'frontage_m': fr, 'depth_m': dp, 'street_widths': widths[:3],
+          'district': d.get('district')}
+    ar, en = [], []
+    if area:
+        ar.append(f'مساحة الأرض {area:g} م²')
+        en.append(f'plot {area:g} m2')
+    if fr and dp:
+        ar.append(f'{fr:g} في {dp:g}' + (' (تقريبي، اكتب الطول والعرض لو تبي دقة)' if scaled else ''))
+        en.append(f'{fr:g} by {dp:g}' + (' (estimated, send the exact dimensions)' if scaled else ''))
+    if widths:
+        ar.append('عرض الشارع ' + ' و'.join(f'{w:g}' for w in widths[:3]) + ' م')
+        en.append('street ' + ' and '.join(f'{w:g}' for w in widths[:3]) + ' m')
+    if d.get('district'):
+        ar.append(d['district'])
+        en.append(d['district'])
+    return {'label': 'structural', 'ops': [op], 'summary_ar': '، '.join(ar), 'summary_en': ', '.join(en)}
+
+
 def parse(text: str, spec: BriefSpec, data: Data) -> dict:
     """Message -> {'label', 'ops', 'summary_ar', 'summary_en'} or a clarify/unknown result."""
     t = norm(text).strip()
@@ -140,6 +174,11 @@ def parse(text: str, spec: BriefSpec, data: Data) -> dict:
     if re.search(r'مصعد|اصنصير|elevator|lift', t, re.I):
         return {'label': 'content', 'ops': [{'op': 'elevator', 'value': not re.search(REMOVE, t, re.I)}],
                 'summary_ar': 'مصعد (المكتب يحدد مساحته)', 'summary_en': 'Lift (the office sets its size)'}
+    # the plot itself (area, dimensions, street width): changes what is allowed, so it goes to the impact card
+    if LAND_WORD.search(t) and not _room_in(t):
+        hit = _land_edit(t, spec)
+        if hit:
+            return hit
     # rename: "سمّ X Y" / "rename X to Y" / "غير اسم X إلى Y"
     m = re.search(r'(?:سم[ّي]?|غير اسم|غيّر اسم|rename)\s+(.+?)\s+(?:إلى|الى|ل|to|:)\s*(.+)$', t, re.I)
     if m:
@@ -342,6 +381,16 @@ def apply(spec: BriefSpec, ops: list[dict], data: Data) -> BriefSpec:
             else:
                 f.spaces.remove(sp)
             dest.spaces.append(moved)
+        elif kind == 'land':
+            land = s.land
+            upd = {k: op[k] for k in ('area_m2', 'frontage_m', 'depth_m', 'district') if op.get(k)}
+            w = op.get('street_widths') or []
+            streets = land.streets
+            if w:
+                sides = ('front', 'left', 'right')
+                kept = [x for x in land.streets if sides.index(x.side) >= len(w)]
+                streets = [Street(side=sd, width_m=x) for sd, x in zip(sides, w)] + kept
+            s.land = land.model_copy(update={**upd, 'streets': streets})
         elif kind == 'people':
             fam = s.family.model_copy(update={'people': op['people'], 'adults': None, 'children': None, 'staff': []})
             fam, notes = program.resolve_family(fam)
@@ -356,7 +405,7 @@ def needs_impact(before: dict, after: dict, old: BriefSpec, new: BriefSpec) -> b
     """Diff guard: area per floor, the floors, the basement, the finish or the parking changed."""
     fb = {f['key']: f['gross_m2'] for f in before['floors']}
     fa = {f['key']: f['gross_m2'] for f in after['floors']}
-    return (fb != fa or old.style.finish != new.style.finish
+    return (fb != fa or old.land != new.land or old.style.finish != new.style.finish
             or before['allowed'].get('parking_spaces') != after['allowed'].get('parking_spaces'))
 
 

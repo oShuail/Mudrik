@@ -365,3 +365,21 @@ def test_the_client_picks_and_switches_the_house_option():
     sent = client.post(f'/briefs/{sid}/submit', json={'expected_version': b['version'], 'reviewed': True}).json()['brief']
     r = client.post(f'/briefs/{sid}/design', json={'design': 'najdi', 'expected_version': sent['version']})
     assert r.status_code == 409 and client.get(f'/briefs/{sid}').json()['board']['house']['design'] == 'classic'   # locked at the office
+
+
+def test_the_client_changes_the_plot_in_the_chat_after_the_first_brief():
+    sid = new_brief()
+    b = say(sid, GOLD[0]['message'])
+    v, before = b['version'], b['board']['allowed']['plot_m2']
+    b = say(sid, 'غيّر مساحة الأرض إلى 1000 متر، 25 في 40', v)
+    assert b['pending'] and b['state'] == 'impact_confirm'                  # the plot moves what is allowed: impact card first
+    b = client.post(f"/briefs/{sid}/impact/{b['pending']['id']}/confirm", json={'expected_version': b['version']}).json()
+    land = client.get(f'/briefs/{sid}').json()['spec']['land']
+    assert (land['area_m2'], land['frontage_m'], land['depth_m']) == (1000, 25, 40) and b['version'] == v + 1
+    assert b['board']['allowed']['plot_m2'] == 1000 != before
+    b = say(sid, 'the plot is 800 m2', b['version'])                   # area alone keeps the shape of the plot
+    b = client.post(f"/briefs/{sid}/impact/{b['pending']['id']}/confirm", json={'expected_version': b['version']}).json()
+    land = client.get(f'/briefs/{sid}').json()['spec']['land']
+    assert land['area_m2'] == 800 and abs(land['frontage_m'] * land['depth_m'] - 800) < 40
+    b = say(sid, 'زيد غرفة نوم', b['version'])                          # other edits still route as before
+    assert b['pending'] and 'land' not in json.dumps(b['pending'].get('card', {}).get('summary_en', ''))
