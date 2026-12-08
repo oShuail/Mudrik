@@ -24,6 +24,28 @@ for stream in (sys.stdout, sys.stderr):
     except AttributeError:
         pass
 
+class _Tee:
+    """--out FILE: also write everything printed to FILE as UTF-8 (Windows terminals garble redirected Arabic)."""
+    def __init__(self, *streams):
+        self.streams = streams
+
+    def write(self, s):
+        for st in self.streams:
+            st.write(s)
+        return len(s)
+
+    def flush(self):
+        for st in self.streams:
+            st.flush()
+
+
+if '--out' in sys.argv:
+    _i = sys.argv.index('--out')
+    _path = Path(sys.argv[_i + 1])
+    del sys.argv[_i:_i + 2]
+    _path.parent.mkdir(parents=True, exist_ok=True)
+    sys.stdout = _Tee(sys.stdout, open(_path, 'w', encoding='utf-8'))
+
 from backend.settings import load_env_file  # noqa: E402
 
 load_env_file()
