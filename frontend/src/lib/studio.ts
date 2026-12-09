@@ -102,3 +102,51 @@ export async function downloadExport(id: string) {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+// ---- the company's clients and its own work -------------------------------------------------------
+export interface ClientProject {
+  id: string; sector: Sector; state: string; name: string; submission: SubmissionStatus | null; updated_at: string;
+}
+export interface CompanyClient {
+  client_id: string; name: string; email: string; first_at: string; last_at: string; projects: ClientProject[];
+  access: 'active' | 'ended'; note: string; changed_at: string | null;
+  counts: {projects: number; sent: number; approved: number};
+}
+export type VillaStyle = 'modern' | 'najdi' | 'classic';
+export interface VillaWork {
+  id: string; title: string; district: string; city: string; year: number | null;
+  status: 'completed' | 'under_construction' | 'design'; style: VillaStyle; floors: number;
+  plot_area_m2: number | null; built_area_m2: number; bedrooms: number | null; extras: string[];
+  build_cost_sar: number | null; description: string; demo_data?: boolean; has_image?: boolean;
+}
+/** What a client sees on a company's start page: villas for an office, past apps for a studio. */
+export type PublicWork = VillaWork | {id: string; title: string; category: string; description: string; platforms: string[];
+  duration_weeks: number | null; features: number};
+
+export const getClients = () => call<CompanyClient[]>('/company/clients');
+export const setClientAccess = (id: string, access: 'active' | 'ended', note = '') =>
+  call<{access: string}>(`/company/clients/${encodeURIComponent(id)}/access`, post({access, note}));
+export const getWorks = () => call<VillaWork[]>('/company/works');
+export const saveWork = (body: Partial<VillaWork>, id?: string) =>
+  call<VillaWork>(id ? `/company/works/${encodeURIComponent(id)}` : '/company/works', post(body));
+async function noContent(path: string, init: RequestInit) {
+  const token = authToken();
+  const r = await trackedFetch(base + path, {...init, headers: token ? {Authorization: `Bearer ${token}`} : {}});
+  if (!r.ok) {
+    let detail = r.statusText;
+    try { const b = await r.json(); detail = typeof b?.detail === 'string' ? b.detail : detail; } catch { /* keep */ }
+    throw new ApiError(r.status, detail);
+  }
+}
+export const removeWork = (id: string) => noContent(`/company/works/${encodeURIComponent(id)}`, {method: 'DELETE'});
+export function uploadWorkImage(id: string, file: File) {
+  const body = new FormData();
+  body.append('file', file);
+  return noContent(`/company/works/${encodeURIComponent(id)}/image`, {method: 'POST', body});
+}
+export const workImageUrl = (slug: string, id: string, bust = '') =>
+  `${base}/studios/${encodeURIComponent(slug)}/works/${encodeURIComponent(id)}/image${bust ? `?v=${bust}` : ''}`;
+export async function getPublicWorks(slug: string): Promise<PublicWork[]> {
+  const r = await fetch(`${base}/studios/${encodeURIComponent(slug)}/works`);
+  return r.ok ? r.json() : [];
+}

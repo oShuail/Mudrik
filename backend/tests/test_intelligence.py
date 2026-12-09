@@ -50,6 +50,44 @@ def test_confirm_cancel_and_stale_reference(monkeypatch):
     assert result['spec']['theme']['background'] == '#202020'
 
 
+def test_references_before_first_prototype_are_proposed_with_it(monkeypatch):
+    """Upload on the describe screen: kept with the session, proposed on top of v1, confirmed by the client."""
+    monkeypatch.setattr('ml.inference.reference_theme.detect', lambda path: [
+        {'label': 'TabBar', 'confidence': 0.8, 'bbox_xyxy': [0, 0, 10, 10]}])
+    scenario = GOLD[0]
+    monkeypatch.setattr(main, 'llm_factory', lambda: ScriptedLLM(oracle_draft(scenario)))
+    buf = BytesIO()
+    Image.new('RGB', (80, 100), '#202020').save(buf, format='PNG')
+    files = [('files', ('screen.png', buf.getvalue(), 'image/png'))]
+    sid = client.post('/sessions/intake', json={'studio': 'test-studio'}).json()['id']
+    path = f'/sessions/{sid}/references'
+    assert client.post(path, files=[('files', ('x.png', b'not an image', 'image/png'))]).status_code == 422
+    early = client.post(path, files=files)
+    assert early.status_code == 200, early.text
+    assert early.json()['state'] == 'intake' and early.json()['spec'] is None and early.json()['pending'] is None
+    assert 'reference_evidence' not in str(client.get(f'/sessions/{sid}/messages').json())
+    body = None
+    for turn in range(3):
+        text = scenario['messages'][min(turn, len(scenario['messages']) - 1)]
+        body = client.post(f'/sessions/{sid}/messages', json={'text': text}).json()
+        if body['spec']:
+            break
+    assert body['spec'] and body['version'] == 1 and body['state'] == 'impact_confirm'
+    assert body['pending']['kind'] == 'references' and body['pending']['details']['theme']['background'] == '#202020'
+    assert body['spec']['theme']['background'] != '#202020'  # nothing applied until the client confirms
+    decision = {'expected_version': 1, 'proposal_id': body['pending']['id']}
+    done = client.post(path + '/confirm', json=decision).json()
+    assert done['version'] == 2 and done['spec']['theme']['background'] == '#202020' and done['pending'] is None
+
+
+def test_reference_upload_without_version_is_refused_once_editing():
+    sid = client.post('/sessions').json()['id']
+    buf = BytesIO()
+    Image.new('RGB', (80, 100), '#202020').save(buf, format='PNG')
+    r = client.post(f'/sessions/{sid}/references', files=[('files', ('s.png', buf.getvalue(), 'image/png'))])
+    assert r.status_code == 409
+
+
 def test_real_screenshot_upload_with_trained_detector():
     """Optional model acceptance run against three VINS screenshot panels shipped by the team."""
     pytest.importorskip('ultralytics')

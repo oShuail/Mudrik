@@ -1,6 +1,7 @@
 // Real estate briefs (design offices). A brief is a session with sector 'real_estate'; endpoints in
 // backend/real_estate/api.py. Every number on screen comes from `board`, which the backend computes from
 // the Brief Spec each time (allowed areas, gross areas, cost, fees, flags, preview blocks).
+import type {VillaWork} from './studio';
 import {ApiError} from './api';
 import {authToken, loginUrl, signOut} from './auth';
 import {trackedFetch} from './busy';
@@ -87,6 +88,8 @@ export interface BriefView {
   versions: {version: number; change_summary: string; change_type: string; created_by: string; created_at: string; restored_from: number | null}[];
   office: {slug: string; name: string; summary: string; design_fee: {method: string; rate: number} | null} | null;
   preview: PreviewStatus; submission: ClientSubmission | null;
+  /** the office's own villas closest to this brief; 'ended': the office closed the brief for changes */
+  office_works?: VillaWork[]; access?: 'active' | 'ended';
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {

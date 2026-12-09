@@ -10,6 +10,7 @@ export default function Preview() {
   const [spec, setSpec] = useState<AppSpec>(fixture as AppSpec);
   const [editMode, setEditMode] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [goto, setGoto] = useState<{screen: string; n: number} | undefined>(undefined);
 
   useEffect(() => {
     const post = (msg: FromPreview) => {
@@ -20,6 +21,7 @@ export default function Preview() {
       setSpec(event.data.spec);
       setEditMode(event.data.editMode);
       setSelectedId(event.data.selectedId);
+      if (event.data.goto) setGoto(event.data.goto);
     };
     window.addEventListener('message', onMessage);
     post({type: 'mudrik:ready'});
@@ -33,5 +35,5 @@ export default function Preview() {
     }
   };
 
-  return <Prototype spec={spec} editMode={editMode} selectedId={selectedId} onSelect={onSelect} />;
+  return <Prototype spec={spec} editMode={editMode} selectedId={selectedId} onSelect={onSelect} goto={goto} />;
 }

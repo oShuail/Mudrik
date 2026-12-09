@@ -31,7 +31,7 @@ await scenario('order flow (no backend)', 9342, async (b, expect) => {
   expect((await text('c_cart_summary')).includes('36'), 'cart total 2 x (15 + 3 oat milk) = 36');
   await b.click('[data-id=c_cart_btn] button');
   expect(await screen() === 's_checkout', 'checkout');
-  expect((await text('c_chk_pay')).includes('تجريبي'), 'payment sheet is labelled demo');
+  expect((await text('c_chk_pay')).includes('مدى'), 'payment sheet lists the payment method');
   await b.click('[data-id=c_chk_btn] button');
   expect(await screen() === 's_status', 'demo payment always succeeds -> order status: ' + await toast());
   await b.waitFor(`document.querySelector('.p-map img')?.complete && document.querySelector('.p-map img').naturalWidth > 0`);

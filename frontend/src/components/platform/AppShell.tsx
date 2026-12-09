@@ -9,6 +9,8 @@ import {isMudrik, isStudio, loginUrl, signOut, useUser} from '../../lib/auth';
 import {ShellLangContext, usePlatformLang} from '../../lib/usePlatformLang';
 import type {PlatformText} from '../../lib/platformText';
 import {LoadingBlock, TopProgress} from './Loading';
+import {GUIDE_TEXT} from '../../lib/guideText';
+import {STAGE_TEXT} from '../../lib/stageText';
 
 export type NavKey = keyof PlatformText['nav'];
 
@@ -21,16 +23,26 @@ const CLIENT_NAV: {key: NavKey; icon: string; href: string | null}[] = [
   {key: 'versions', icon: 'history', href: '/versions'},
   {key: 'proposal', icon: 'doc', href: '/proposal'},
 ];
-const STUDIO_NAV: typeof CLIENT_NAV = [{key: 'company', icon: 'dashboard', href: '/company'}];
+const STUDIO_NAV: typeof CLIENT_NAV = [
+  {key: 'company', icon: 'dashboard', href: '/company'},
+  {key: 'companyClients', icon: 'user', href: '/company/clients'},
+  {key: 'companyWorks', icon: 'layers', href: '/company/works'},
+  {key: 'companyAi', icon: 'spark', href: '/company/ai'},
+  {key: 'companyPricing', icon: 'gauge', href: '/company/pricing'},
+  {key: 'companyLink', icon: 'arrow', href: '/company/link'},
+];
 const MUDRIK_NAV: typeof CLIENT_NAV = [{key: 'admin', icon: 'gauge', href: '/admin'}];
-const STUDIO_HIDDEN = new Set<NavKey>(['projects', 'chat', 'preview', 'editor', 'versions', 'proposal']);
+const STUDIO_HIDDEN = new Set<NavKey>(['home', 'projects', 'chat', 'preview', 'editor', 'versions', 'proposal']);
+const PROJECT_PAGES = new Set<NavKey>(['chat', 'preview', 'editor', 'versions', 'proposal']);
 const FOOT_NAV: typeof CLIENT_NAV = [{key: 'settings', icon: 'settings', href: '/settings'}];
 
 export const COLLAPSE_KEY_NAME = 'mudrik.platform.sidebar';
 
 /** ``requires``: who may see the page. Without the right account the page shows a sign-in prompt
  * instead (the API refuses the data anyway: this is only so nobody sees a broken page). */
-export default function AppShell({active, requires, children}: {active: NavKey; requires?: 'client' | 'studio' | 'mudrik'; children: ReactNode}) {
+/** ``stage``: the client's full-screen dark workspace (no sidebar): a slim top bar whose middle is filled
+ * by the page (StageBar), and the page below it. */
+export default function AppShell({active, requires, stage, children}: {active: NavKey; requires?: 'client' | 'studio' | 'mudrik'; stage?: boolean; children: ReactNode}) {
   const shellLang = usePlatformLang();
   const {lang, dir, t, a, toggle} = shellLang;
   const {user, ready} = useUser();
@@ -81,10 +93,54 @@ export default function AppShell({active, requires, children}: {active: NavKey; 
     );
   };
 
+  const content = (<>
+          {gate === 'wait' ? <div className="mk-page"><LoadingBlock /></div>
+            : gate ? (
+              <div className="mk-page mk-page-narrow">
+                <section className="mk-card mk-empty" data-gate={gate}>
+                  <span className="mk-feature-icon"><Icon name="user" size={24} /></span>
+                  <h2>{gate === 'signin' ? a.needSignIn : gate === 'studio' ? a.studioOnly : gate === 'mudrik' ? a.mudrikOnly : a.clientOnly}</h2>
+                  <p>{gate === 'signin' ? a.needSignInBody : gate === 'studio' ? a.studioOnlyBody : gate === 'mudrik' ? a.mudrikOnlyBody : a.clientOnlyBody}</p>
+                  <div className="mk-empty-actions">
+                    {gate === 'client' ? <a className="mk-btn mk-btn-primary mk-btn-sm" href={isMudrik(user) ? '/admin' : '/company'}>{isMudrik(user) ? t.nav.admin : a.goCompany}</a> : (
+                      <>
+                        <a className="mk-btn mk-btn-primary mk-btn-sm" href={loginUrl(here)}>{a.signIn}</a>
+                        {gate === 'signin' && requires === 'client' && <a className="mk-btn mk-btn-ghost mk-btn-sm" href={`/signup?next=${encodeURIComponent(here)}`}>{a.signUp}</a>}
+                      </>
+                    )}
+                  </div>
+                </section>
+              </div>
+            ) : children}
+</>);
+
+  if (stage) {
+    const st = STAGE_TEXT[lang];
+    return (
+      <div className="mk mk-shell mk-stage-theme" dir={dir} lang={lang} data-stage="true">
+        <a className="mk-skip" href="#mk-main">{t.skip}</a>
+        <TopProgress />
+        <header className="mk-stage-top">
+          <a href="/projects" className="mk-stage-logo" aria-label={st.projects}><Logo size={30} /></a>
+          <div id="mk-stage-slot" className="mk-stage-slot" />
+          <nav className="mk-stage-tools" aria-label={t.menu}>
+            <a href="/projects" className="mk-stage-tool" aria-current={active === 'projects' ? 'page' : undefined}><Icon name="folder" size={17} /><span>{st.projects}</span></a>
+            <button type="button" className="mk-stage-tool" onClick={toggle} lang={lang === 'ar' ? 'en' : 'ar'} data-action="toggle-lang"><Icon name="globe" size={17} /><span>{t.toLang}</span></button>
+            {!ready ? null : user ? (
+              <button type="button" className="mk-stage-avatar" title={`${user.name || user.email} · ${st.signOut}`} aria-label={st.signOut}
+                onClick={() => { signOut(); window.location.assign('/login'); }}>{(user.name || user.email).trim().slice(0, 1)}</button>
+            ) : <a className="mk-stage-tool" href={loginUrl(here)}><Icon name="user" size={17} /><span>{a.signIn}</span></a>}
+          </nav>
+        </header>
+        <div id="mk-main" className="mk-stage-main"><ShellLangContext.Provider value={shellLang}>{content}</ShellLangContext.Provider></div>
+      </div>
+    );
+  }
+
   return (
     <div className="mk mk-shell" dir={dir} lang={lang} data-collapsed={collapsed} data-drawer={drawer}>
       <a className="mk-skip" href="#mk-main">{t.skip}</a>
-      <aside className="mk-sidebar" aria-label={t.menu}>
+      <aside className="mk-sidebar" aria-label={t.menu} data-ready={ready ? 'true' : 'false'}>
         <div className="mk-sidebar-head">
           <a href="/" className="mk-sidebar-logo" aria-label={t.nav.home}><Logo size={34} compact={collapsed && !drawer} /></a>
           <button type="button" className="mk-icon-btn mk-only-mobile" onClick={() => setDrawer(false)} aria-label={t.close}>
@@ -92,8 +148,10 @@ export default function AppShell({active, requires, children}: {active: NavKey; 
           </button>
         </div>
         <nav className="mk-nav">
-          <ul>{CLIENT_NAV.filter(n => !((isStudio(user) || isMudrik(user)) && STUDIO_HIDDEN.has(n.key))).map(item)}</ul>
-          {(!user || isStudio(user)) && <><p className="mk-nav-group">{t.companyGroup}</p><ul>{STUDIO_NAV.map(item)}</ul></>}
+          <ul>{CLIENT_NAV.filter(n => !PROJECT_PAGES.has(n.key) && !((isStudio(user) || isMudrik(user)) && STUDIO_HIDDEN.has(n.key))).map(item)}</ul>
+          {!(isStudio(user) || isMudrik(user)) && <><p className="mk-nav-group">{GUIDE_TEXT[lang].navProject}</p>
+            <ul>{CLIENT_NAV.filter(n => PROJECT_PAGES.has(n.key)).map(item)}</ul></>}
+          {(!user || isStudio(user)) && <><p className="mk-nav-group">{t.companyGroup}</p><ul>{STUDIO_NAV.filter(n => (user && isStudio(user)) || n.key === 'company').map(item)}</ul></>}
           {isMudrik(user) && <><p className="mk-nav-group">{t.mudrikGroup}</p><ul>{MUDRIK_NAV.map(item)}</ul></>}
           <ul className="mk-nav-foot">{FOOT_NAV.map(item)}</ul>
         </nav>
@@ -128,26 +186,7 @@ export default function AppShell({active, requires, children}: {active: NavKey; 
             <Icon name="globe" size={16} />{t.toLang}
           </button>
         </header>
-        <div id="mk-main" className="mk-content"><ShellLangContext.Provider value={shellLang}>
-          {gate === 'wait' ? <div className="mk-page"><LoadingBlock /></div>
-            : gate ? (
-              <div className="mk-page mk-page-narrow">
-                <section className="mk-card mk-empty" data-gate={gate}>
-                  <span className="mk-feature-icon"><Icon name="user" size={24} /></span>
-                  <h2>{gate === 'signin' ? a.needSignIn : gate === 'studio' ? a.studioOnly : gate === 'mudrik' ? a.mudrikOnly : a.clientOnly}</h2>
-                  <p>{gate === 'signin' ? a.needSignInBody : gate === 'studio' ? a.studioOnlyBody : gate === 'mudrik' ? a.mudrikOnlyBody : a.clientOnlyBody}</p>
-                  <div className="mk-empty-actions">
-                    {gate === 'client' ? <a className="mk-btn mk-btn-primary mk-btn-sm" href={isMudrik(user) ? '/admin' : '/company'}>{isMudrik(user) ? t.nav.admin : a.goCompany}</a> : (
-                      <>
-                        <a className="mk-btn mk-btn-primary mk-btn-sm" href={loginUrl(here)}>{a.signIn}</a>
-                        {gate === 'signin' && requires === 'client' && <a className="mk-btn mk-btn-ghost mk-btn-sm" href={`/signup?next=${encodeURIComponent(here)}`}>{a.signUp}</a>}
-                      </>
-                    )}
-                  </div>
-                </section>
-              </div>
-            ) : children}
-        </ShellLangContext.Provider></div>
+        <div id="mk-main" className="mk-content"><ShellLangContext.Provider value={shellLang}>{content}        </ShellLangContext.Provider></div>
       </div>
     </div>
   );

@@ -4,18 +4,22 @@
 import {useEffect, useMemo, useState} from 'react';
 import AppShell from '../../components/platform/AppShell';
 import Icon from '../../components/platform/Icon';
-import {EmptyState, PageHeader, StateBadge} from '../../components/platform/PageParts';
+import {EmptyState, StateBadge} from '../../components/platform/PageParts';
 import {listMyProjects, type ProjectSummary} from '../../lib/api';
 import {BRIEF_PAGE} from '../../lib/brief';
 import {closeProject, currentProjectId, openProject, stateGroup, type StateGroup} from '../../lib/projects';
 import {useShellLang} from '../../lib/usePlatformLang';
+import {GUIDE_TEXT, nextFor} from '../../lib/guideText';
 import {LoadingBlock} from '../../components/platform/Loading';
+import {STAGE_TEXT} from '../../lib/stageText';
+import {currentUser} from '../../lib/auth';
 
 type Row = ProjectSummary;
 const FILTERS: ('all' | StateGroup)[] = ['all', 'intake', 'design', 'review', 'approved', 'changes', 'closed'];
 
 function Projects() {
-  const {p, t, lang} = useShellLang();
+  const {p, lang} = useShellLang();
+  const st = STAGE_TEXT[lang];
   const [rows, setRows] = useState<Row[] | null>(null);
   const [current, setCurrent] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -41,8 +45,19 @@ function Projects() {
   const date = (iso: string) => new Date(iso).toLocaleDateString(lang === 'ar' ? 'ar-SA-u-nu-latn' : 'en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
 
   return (
-    <div className="mk-page">
-      <PageHeader title={t.nav.projects} subtitle={p.projects.subtitle} />
+    <main className="mk-stage-page mk-stage-home">
+      <section className="mk-stage-ask">
+        <span className="mk-stage-kicker">{st.home.sub}</span>
+        <h1 className="mk-stage-ask-title">{st.home.hello(currentUser()?.name?.split(' ')[0] ?? '')}</h1>
+        <div className="mk-stage-kinds">
+          {(['app', 'villa'] as const).map(k => (
+            <a key={k} className="mk-kind mk-stage-kind" href={`/workspace?kind=${k}`} onClick={() => closeProject()} data-kind={k}>
+              <span className="mk-kind-icon"><Icon name={k === 'villa' ? 'building' : 'phone'} size={26} /></span>
+              <span><strong>{st.home[k].name}</strong><small>{st.home[k].body}</small></span>
+            </a>
+          ))}
+        </div>
+      </section>
       <section className="mk-toolbar">
         <label className="mk-search">
           <Icon name="search" size={18} />
@@ -67,33 +82,41 @@ function Projects() {
           </EmptyState>
         ) : shown.length === 0 ? <p className="mk-muted">{p.projects.noMatch}</p> : (
           <ul className="mk-project-grid">
-            {shown.map(r => (
-              <li key={r.id} className="mk-card mk-project" data-current={r.id === current}>
-                <div className="mk-project-art"><Icon name={r.sector === 'real_estate' ? 'building' : 'folder'} size={40} /></div>
-                <div className="mk-project-body">
-                  <h2><bdi>{r.app_name || p.projects.unnamed}</bdi></h2>
-                  <p className="mk-muted">
-                    {r.studio && <><bdi>{r.studio.name}</bdi> · </>}{r.version ? `v${r.version}` : '—'} · {p.projects.created} <bdi>{date(r.created_at)}</bdi>
-                  </p>
-                </div>
-                <div className="mk-project-foot">
-                  <StateBadge state={r.state} />
-                  {r.id === current && <span className="mk-badge mk-badge-current">{p.projects.current}</span>}
-                  <span className="mk-project-actions">
-                    <a className="mk-btn mk-btn-ghost mk-btn-xs" href={r.sector === 'real_estate' ? BRIEF_PAGE(r.id) : r.version ? '/app-preview' : '/workspace'} onClick={() => openProject(r.id)}>
-                      {p.projects.open}
+            {shown.map(r => {
+              const sector = r.sector === 'real_estate' ? 'real_estate' : 'app_maker';
+              const closed = r.access === 'ended';
+              const next = closed ? {title: lang === 'ar' ? 'أغلقت الشركة المشروع للتعديل: تقدر تشوفه فقط' : 'The company closed this project for changes: view only', tone: 'done' as const}
+                : nextFor(lang, sector, r.state);
+              const href = sector === 'real_estate' ? BRIEF_PAGE(r.id) : r.version ? '/workspace' : '/workspace';
+              return (
+                <li key={r.id} className="mk-card mk-project" data-current={r.id === current} data-sector={sector}>
+                  <div className="mk-project-top">
+                    <span className="mk-project-kind"><Icon name={sector === 'real_estate' ? 'building' : 'phone'} size={20} /></span>
+                    <StateBadge state={r.state} />
+                    {r.id === current && <span className="mk-badge mk-badge-current">{p.projects.current}</span>}
+                    {closed && <span className="mk-badge mk-badge-closed">{lang === 'ar' ? 'مغلق' : 'Closed'}</span>}
+                  </div>
+                  <div className="mk-project-body">
+                    <h2><bdi>{r.app_name || p.projects.unnamed}</bdi></h2>
+                    <p className="mk-muted">{r.studio && <bdi>{r.studio.name}</bdi>}{r.version ? <> · <bdi>v{r.version}</bdi></> : null}</p>
+                  </div>
+                  <p className="mk-project-next" data-tone={next.tone}><Icon name={next.tone === 'done' ? 'check' : next.tone === 'wait' ? 'history' : 'arrow'} size={14} />{next.title}</p>
+                  <div className="mk-project-foot">
+                    <small className="mk-muted"><bdi>{date(r.created_at)}</bdi></small>
+                    <a className="mk-btn mk-btn-primary mk-btn-xs" href={href} onClick={() => openProject(r.id)}>
+                      {next.tone === 'go' ? GUIDE_TEXT[lang].projects.resume : GUIDE_TEXT[lang].projects.view}<Icon name="arrow" size={14} />
                     </a>
-                  </span>
-                </div>
-              </li>
-            ))}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       {failure && <p className="mk-card mk-error" role="alert">{failure}</p>}
-    </div>
+    </main>
   );
 }
 
 export default function ProjectsPage() {
-  return <AppShell active="projects" requires="client"><Projects /></AppShell>;
+  return <AppShell active="projects" requires="client" stage><Projects /></AppShell>;
 }

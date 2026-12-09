@@ -50,7 +50,7 @@ export interface ThemeDetails {
 export type Pending = {id: string} & ({kind: 'impact'; details: ImpactDetails} | {kind: 'references' | 'style'; details: ThemeDetails});
 export interface Studio { slug: string; name: string; sector?: string; summary?: string }
 export interface SessionView { pending?: Pending | null; id: string; state: string; spec: AppSpec | null; version: number | null; mode: 'fixture' | 'live'; studio?: Studio | null }
-export interface ProjectSummary { id: string; sector?: 'app_maker' | 'real_estate'; state: string; mode: string; created_at: string; version: number | null; app_name: string; studio: Studio | null }
+export interface ProjectSummary { id: string; sector?: 'app_maker' | 'real_estate'; state: string; mode: string; created_at: string; version: number | null; app_name: string; studio: Studio | null; access?: 'active' | 'ended' }
 export interface MessageView extends SessionView { reply: string; route: string; choices: string[]; directions?: LookDirection[] }
 export interface VersionInfo {
   version: number; parent_version: number | null; change_summary: string; change_type: string;
@@ -107,9 +107,10 @@ export async function downloadMyExport(id: string) {
   URL.revokeObjectURL(url);
 }
 
-export function uploadReferences(id: string, version: number, files: File[]) {
+/** ``version`` is null before the first prototype exists: the server keeps the look and proposes it with v1. */
+export function uploadReferences(id: string, version: number | null, files: File[]) {
   const body = new FormData();
-  body.append('expected_version', String(version));
+  if (version !== null) body.append('expected_version', String(version));
   files.forEach(file => body.append('files', file));
   return request<SessionView>(`/sessions/${id}/references`, {method: 'POST', body});
 }

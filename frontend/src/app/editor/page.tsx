@@ -3,6 +3,7 @@
 // versions, undo), the prototype in edit mode, and the list of the app's elements to select from.
 import {useCallback, useState} from 'react';
 import AppShell from '../../components/platform/AppShell';
+import ProjectGuide from '../../components/platform/ProjectGuide';
 import EditPanel from '../../components/EditPanel';
 import Icon from '../../components/platform/Icon';
 import PhonePreview from '../../components/platform/PhonePreview';
@@ -51,6 +52,7 @@ function Editor() {
         </>
       )} />
       <ProjectGate status={status} error={error}>
+        {session && <ProjectGuide sector="app_maker" state={session.state} href={session.state === 'declined' ? undefined : '/proposal'} />}
         {!spec || !session || session.version === null ? (
           <EmptyState icon="pen" title={appName(spec) || p.projects.unnamed} body={p.common.noPrototype}>
             <a className="mk-btn mk-btn-primary mk-btn-sm" href="/workspace"><Icon name="chat" size={18} />{p.common.goChat}</a>
@@ -120,5 +122,5 @@ function Editor() {
 }
 
 export default function EditorPage() {
-  return <AppShell active="editor" requires="client"><Editor /></AppShell>;
+  return <AppShell active="editor" requires="client" stage><Editor /></AppShell>;
 }

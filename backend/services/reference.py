@@ -28,6 +28,22 @@ def save_screenshot(stream, folder: Path, index: int) -> str:
     return str(path)
 
 
+def analyse_early_references(repo, sid: str, streams: list) -> dict:
+    """Before the first prototype: measure the screenshots now and keep the result on the session (as a
+    message, so it survives a restart) until the prototype exists. The latest upload wins."""
+    from tempfile import TemporaryDirectory
+    with TemporaryDirectory() as folder:
+        paths = [save_screenshot(stream, Path(folder), i) for i, stream in enumerate(streams)]
+        evidence = infer_theme(paths)
+    repo.add_message(sid, 'assistant', 'حفظت صور الشكل. اكتب فكرة تطبيقك، وأول نسخة بنقترح لك فيها ألوانها وشكلها.',
+                     route='reference', reference_evidence=evidence)
+    return evidence
+
+
+def latest_early_reference(messages: list[dict]) -> dict | None:
+    return next((m['reference_evidence'] for m in reversed(messages) if m.get('reference_evidence')), None)
+
+
 def propose_theme(image_paths: list[str], spec: dict) -> dict:
     evidence = infer_theme(image_paths)
     theme = Theme.model_validate({**spec['theme'], **evidence['theme']}).model_dump()

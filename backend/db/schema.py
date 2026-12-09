@@ -144,6 +144,26 @@ re_uploads = Table(
     _now_col(),
 )
 
+company_clients = Table(
+    'company_clients', meta,  # a company's own record of a client: access ended or active, and a note
+    Column('company_id', String(64), ForeignKey(f'{SCHEMA}.companies.id'), primary_key=True),
+    Column('client_id', String(36), ForeignKey(f'{SCHEMA}.users.id'), primary_key=True),
+    Column('access', String(10), nullable=False),  # active, ended
+    Column('note', Text, nullable=False, default=''),
+    Column('changed_by', String(200), nullable=False, default=''),
+    Column('changed_at', String(40), nullable=False),
+)
+
+portfolio = Table(
+    'portfolio', meta,  # a design office's own villas (its work): shown to clients, used for the concept
+    Column('company_id', String(64), ForeignKey(f'{SCHEMA}.companies.id'), primary_key=True),
+    Column('id', String(64), primary_key=True),
+    Column('position', Integer, nullable=False),
+    Column('item', Json, nullable=False),
+    Column('image', LargeBinary, nullable=True),
+    Column('image_type', String(60), nullable=True),
+)
+
 app_secrets = Table(
     'app_secrets', meta,
     Column('name', String(60), primary_key=True),
@@ -151,7 +171,7 @@ app_secrets = Table(
 )
 
 TABLES = [companies, users, catalog_rows, rates, past_projects, sessions, spec_versions, messages, submissions,
-          re_uploads, app_secrets]
+          re_uploads, company_clients, portfolio, app_secrets]
 
 
 def database_url() -> str:

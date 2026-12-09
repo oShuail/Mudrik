@@ -8,11 +8,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import threading
 from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ARTIFACT = ROOT / 'models' / 'ui_detector'
+_CWD_LOCK = threading.Lock()
 
 
 @lru_cache(maxsize=1)
@@ -28,7 +31,17 @@ def _load(artifact_dir: str = str(ARTIFACT)):
     if hashlib.sha256(weights.read_bytes()).hexdigest() != manifest['sha256']:
         raise ValueError('UI detector weights do not match their manifest checksum')
     from ultralytics import YOLO
-    return YOLO(str(weights)), manifest
+    if "'" not in str(weights):
+        return YOLO(str(weights)), manifest
+    # ultralytics deletes apostrophes from a weights path, so a folder like "Omar's PC" is not found.
+    # Load by bare file name from inside the folder (once, at first use; the weights stay in memory).
+    with _CWD_LOCK:
+        here = os.getcwd()
+        os.chdir(weights.parent)
+        try:
+            return YOLO(weights.name), manifest
+        finally:
+            os.chdir(here)
 
 
 def to_boxes(names: dict, cls, conf, xyxy, min_conf: float) -> list[dict]:
@@ -43,5 +56,8 @@ def detect(image_path: str, min_conf: float = 0.25, artifact_dir: str = str(ARTI
     if not Path(image_path).exists():
         raise FileNotFoundError(image_path)
     model, _ = _load(artifact_dir)
-    r = model.predict(str(image_path), conf=min_conf, verbose=False)[0]
+    from PIL import Image
+    # Pass the decoded image, not its path: the model never sees a file name (same apostrophe problem).
+    with Image.open(image_path) as im:
+        r = model.predict(im.convert('RGB'), conf=min_conf, verbose=False)[0]
     return to_boxes(r.names, r.boxes.cls.tolist(), r.boxes.conf.tolist(), r.boxes.xyxy.tolist(), min_conf)

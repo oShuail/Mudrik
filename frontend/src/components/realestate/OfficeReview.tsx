@@ -104,6 +104,7 @@ export default function OfficeReview({id, onChanged}: {id: string; onChanged: ()
           </>
         ) : (
           <form className="mk-form" onSubmit={submit}>
+            <h2 className="mk-card-title"><Icon name="check" size={18} />{lang === 'ar' ? 'قرارك' : 'Your decision'}</h2>
             <div className="mk-segment" role="radiogroup">
               {(['approve', 'request_changes', 'decline'] as const).map(k => (
                 <button key={k} type="button" aria-pressed={choice === k} data-choice={k} onClick={() => setChoice(k)}>

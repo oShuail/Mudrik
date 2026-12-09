@@ -2,7 +2,9 @@
 // Same-origin only; the iframe never receives code, only App Spec data.
 import type {AppSpec} from './contracts';
 
-export type ToPreview = {type: 'mudrik:spec'; spec: AppSpec; editMode: boolean; selectedId: string | null};
+export type ToPreview = {type: 'mudrik:spec'; spec: AppSpec; editMode: boolean; selectedId: string | null;
+  /** jump to a screen (the stage's screen list); ``n`` changes on every jump so the same screen can be picked again */
+  goto?: {screen: string; n: number}};
 export type FromPreview = {type: 'mudrik:ready'} | {type: 'mudrik:select'; componentId: string};
 
 export function isToPreview(data: unknown): data is ToPreview {

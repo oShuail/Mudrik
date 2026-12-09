@@ -5,9 +5,10 @@ import {useEffect, useMemo, useState, type CSSProperties} from 'react';
 import type {Action, AppSpec} from '../lib/contracts';
 import {resolvePack} from '../lib/mockData';
 import {createRuntimeStore} from '../lib/mockRuntime';
-import {UI, type Lang} from '../lib/i18n';
-import {textColor} from '../lib/theme';
+import type {Lang} from '../lib/i18n';
+import {TEXT_ON_DARK, textColor} from '../lib/theme';
 import {RenderComponent, type RenderContext} from './ComponentLibrary';
+import {PIcon, iconForScreen} from './ProtoIcons';
 
 const FONT_STACK: Record<string, string> = {
   default: 'var(--font-arabic, "Noto Sans Arabic"), system-ui, "Segoe UI", Tahoma, sans-serif',
@@ -20,13 +21,16 @@ export function themeVars(spec: AppSpec): CSSProperties {
   const t = spec.theme ?? {};
   const dark = t.mode === 'dark';
   const background = t.background ?? (dark ? '#111111' : '#F6F6F2');
+  const primary = t.primary ?? '#416A51';
   return {
-    '--p-primary': t.primary ?? '#416A51',
+    '--p-primary': primary,
+    '--p-on-primary': textColor(primary, false) === TEXT_ON_DARK ? '#FFFFFF' : '#1B1B1B',
     '--p-bg': background,
     '--p-text': textColor(background, dark),
-    '--p-surface': dark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.9)',
-    '--p-radius': `${t.radius ?? 12}px`,
-    '--p-gap': t.density === 'compact' ? '6px' : '12px',
+    '--p-card': dark ? 'rgba(255,255,255,0.07)' : '#FFFFFF',
+    '--p-surface': dark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.92)',
+    '--p-radius': `${t.radius ?? 14}px`,
+    '--p-gap': t.density === 'compact' ? '10px' : '16px',
     '--p-font': FONT_STACK[t.font ?? 'default'] ?? FONT_STACK.default,
   } as CSSProperties;
 }
@@ -36,10 +40,11 @@ export interface PrototypeProps {
   editMode?: boolean;
   selectedId?: string | null;
   onSelect?: (componentId: string) => void;
-
+  /** the parent page asks to show a screen (``n`` changes on every ask) */
+  goto?: {screen: string; n: number};
 }
 
-export default function Prototype({spec, editMode = false, selectedId = null, onSelect = () => {}}: PrototypeProps) {
+export default function Prototype({spec, editMode = false, selectedId = null, onSelect = () => {}, goto}: PrototypeProps) {
   const initial = spec.navigation.initial_screen_id ?? spec.screens[0]?.id ?? '';
   const [screenId, setScreenId] = useState(initial);
   const [history, setHistory] = useState<string[]>([]);
@@ -54,6 +59,10 @@ export default function Prototype({spec, editMode = false, selectedId = null, on
   useEffect(() => {
     if (!spec.screens.some(s => s.id === screenId)) { setScreenId(initial); setHistory([]); }
   }, [spec, screenId, initial]);
+
+  useEffect(() => {
+    if (goto && spec.screens.some(s => s.id === goto.screen)) { setScreenId(goto.screen); setHistory([]); }
+  }, [goto?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!toast) return;
@@ -88,23 +97,21 @@ export default function Prototype({spec, editMode = false, selectedId = null, on
   };
 
   const ctx: RenderContext = {onAction, editMode, selectedId, onSelect, screenTitles, spec,
-    screenTemplate: screen?.template ?? 'generic', runtime, lang};
+    screenTemplate: screen?.template ?? 'generic', runtime, lang, bilingual,
+    toggleLang: () => { setToast(null); setLang(l => (l === 'ar' ? 'en' : 'ar')); }};
   const tabBar = showTabs && (
     <nav className={`p-tabs p-tabs-${spec.theme?.nav === 'top_tabs' ? 'top' : 'bottom'}`}>
       {tabs.map(id => (
-        <button key={id} type="button" aria-current={id === screen?.id} onClick={() => go(id)}>{screenTitles[id]}</button>
+        <button key={id} type="button" aria-current={id === screen?.id} onClick={() => go(id)}>
+          <PIcon name={iconForScreen(id, screenTitles[id])} size={22} /><span>{screenTitles[id]}</span></button>
       ))}
     </nav>
   );
 
   return (
     <div className={toast ? 'p-root has-toast' : 'p-root'} dir={lang === 'ar' ? 'rtl' : 'ltr'} lang={lang} style={themeVars(spec)}>
-      <div className="p-notice" role="note">
-        <span>{UI[lang].banner}</span>
-        {bilingual && <button type="button" onClick={() => { setToast(null); setLang(l => (l === 'ar' ? 'en' : 'ar')); }}>{UI[lang].toLang}</button>}
-      </div>
       {spec.theme?.nav === 'top_tabs' && tabBar}
-      <section className="p-screen" data-screen-id={screen?.id} aria-label={screen?.title ?? screen?.id}>
+      <section className="p-screen" data-screen-id={screen?.id} data-template={screen?.template ?? 'generic'} aria-label={screen?.title ?? screen?.id}>
         {screen?.components?.map(c => <RenderComponent key={c.id} component={c} ctx={ctx} />)}
       </section>
       {spec.theme?.nav !== 'top_tabs' && tabBar}

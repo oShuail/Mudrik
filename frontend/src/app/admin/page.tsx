@@ -14,12 +14,13 @@ import {
   type CompanyDetail, type CompanyRow, type CompanyStatus, type Overview, type PlatformUser,
 } from '../../lib/admin';
 import {useShellLang} from '../../lib/usePlatformLang';
+import {GUIDE_TEXT} from '../../lib/guideText';
 import {LoadingBlock} from '../../components/platform/Loading';
 
 type Tab = CompanyStatus | 'all';
 const TONE: Record<CompanyStatus, string> = {pending: 'review', approved: 'approved', rejected: 'closed'};
 const errorText = (e: unknown) => (e instanceof ApiError ? e.detail : e instanceof Error ? e.message : String(e));
-const day = (iso: string, lang: string) => new Date(iso).toLocaleDateString(lang === 'ar' ? 'ar-SA' : 'en-GB', {day: 'numeric', month: 'short', year: 'numeric'});
+const day = (iso: string, lang: string) => new Date(iso).toLocaleDateString(lang === 'ar' ? 'ar-SA-u-nu-latn' : 'en-GB', {day: 'numeric', month: 'short', year: 'numeric'});
 
 function Detail({id, onChanged}: {id: string; onChanged: () => void}) {
   const {a, lang} = useShellLang();
@@ -89,7 +90,7 @@ function Detail({id, onChanged}: {id: string; onChanged: () => void}) {
         </section>
       )}
 
-      <ContextEditor value={c.context} editable title={m.contextFor} note={m.contextNote}
+      <ContextEditor value={c.context} editable openWhenEmpty={false} title={m.contextFor} note={m.contextNote}
         onSave={async v => { await saveCompanyContext(c.id, v); load(); onChanged(); }} />
       {c.context_text && (
         <details className="mk-card">
@@ -132,8 +133,13 @@ function Admins() {
     } catch (err) { setMsg({ok: false, text: errorText(err)}); }
   };
   return (
-    <section className="mk-card" data-section="mudrik-admins">
-      <h2 className="mk-card-title">{m.admins} · <bdi>{rows.length}</bdi></h2>
+    <details className="mk-fold" data-section="mudrik-admins">
+      <summary>
+        <span className="mk-fold-icon"><Icon name="user" size={18} /></span>
+        <strong>{m.admins} <span className="mk-count">{rows.length}</span></strong>
+        <span className="mk-fold-chevron" aria-hidden="true" />
+      </summary>
+      <div className="mk-fold-body"><section className="mk-card">
       <ul className="mk-flist">
         {rows.map(u => <li key={u.id}><strong><bdi>{u.name || u.email}</bdi></strong><span className="mk-flist-tags"><bdi dir="ltr">{u.email}</bdi></span></li>)}
       </ul>
@@ -148,8 +154,9 @@ function Admins() {
           <button type="submit" className="mk-btn mk-btn-ghost mk-btn-xs">{a.add}</button>
         </form>
       </details>
-      {msg && <p className={msg.ok ? 'mk-muted' : 'mk-login-warn'} role="status">{msg.text}</p>}
-    </section>
+      {msg && <p className={msg.ok ? 'mk-toast' : 'mk-login-warn'} role="status">{msg.text}</p>}
+      </section></div>
+    </details>
   );
 }
 
@@ -171,6 +178,7 @@ function Dashboard() {
     if (tab) listCompanies(tab === 'all' ? undefined : tab).then(setRows).catch(e => setFailure(errorText(e)));
   }, [tab]);
   useEffect(loadRows, [loadRows]);
+  useEffect(() => { if (!selected && rows.length) setSelected(rows[0].id); }, [rows, selected]);
   const changed = useCallback(() => { refresh(); loadRows(); }, [refresh, loadRows]);
 
   const stats: [string, string, number][] = overview ? [
@@ -200,7 +208,7 @@ function Dashboard() {
             ))}
           </div>
           <div className="mk-admin-list" role="list">
-            {rows.length === 0 ? <p className="mk-muted">{m.none}</p> : rows.map(c => (
+            {rows.length === 0 ? <p className="mk-empty-line"><Icon name="check" size={16} />{tab === 'pending' ? GUIDE_TEXT[lang].admin.allDone : m.none}</p> : rows.map(c => (
               <button key={c.id} type="button" role="listitem" className="mk-admin-row" aria-pressed={selected === c.id}
                 data-company={c.id} onClick={() => setSelected(c.id)}>
                 <strong><bdi>{c.name}</bdi></strong>
@@ -211,7 +219,7 @@ function Dashboard() {
             ))}
           </div>
         </section>
-        <div>{selected ? <Detail id={selected} onChanged={changed} /> : <p className="mk-muted mk-card">{m.pick}</p>}</div>
+        <div>{selected ? <Detail key={selected} id={selected} onChanged={changed} /> : <p className="mk-muted mk-card">{m.pick}</p>}</div>
       </div>
       <Admins />
     </div>

@@ -30,12 +30,34 @@ await scenario('real estate: brief, impact card, office approval, PDF', 9346, as
     await b.click('[data-section=sector-switch] [data-sector=real_estate]'); await sleep(300);
   }
   expect(true, 'the AI chat has an App | Villa switch');
-  await b.waitFor(`[...document.querySelectorAll('[data-action=studio] option')].some(o => o.value === '${SLUG}')`, 15000);
-  expect(!(await b.evaluate(`[...document.querySelectorAll('[data-action=studio] option')].some(o => o.value === 'e2e-studio')`)), 'the villa side lists design offices only');
-  await b.fill('[data-action=studio]', SLUG);
+  await b.waitFor(`!!document.querySelector('[data-action=studio] [data-studio="${SLUG}"]')`, 15000);
+  expect(!(await b.evaluate(`!!document.querySelector('[data-action=studio] [data-studio="e2e-studio"]')`)), 'the villa side lists design offices only');
+  await b.click(`[data-action=studio] [data-studio="${SLUG}"]`);
   await b.click('[data-action=new-brief]');
   await b.waitFor(`location.pathname === '/brief' && document.querySelector('[data-action=send-brief]')`, 15000);
   expect(true, 'a new villa brief opens');
+  // the quick questions: one per screen, answered with taps and numbers, sent as one message
+  await b.click('[data-action=quick-questions]');
+  await b.waitFor(`document.querySelector('[data-section=question][data-slot=land_area]')`, 15000);
+  await b.fill('[data-section=question] input[name=area]', '600');
+  await b.fill('[data-section=question] input[name=w]', '20');
+  await b.fill('[data-section=question] input[name=d]', '30');
+  await b.click('[data-action=next-question]');
+  await b.click('[data-section=question] [data-width="20"]');
+  await b.click('[data-action=next-question]');
+  await b.click('[data-action=next-question]');                       // people: 5
+  await b.click('[data-section=question] [data-majlis=separate]');
+  await b.click('[data-section=question] [data-budget="2000000"]');
+  await b.click('[data-action=finish-questions]');
+  await b.waitFor(`document.querySelector('[data-section=needs-board]')`, 15000);
+  expect(true, 'the quick questions fill the brief: the board and the house appear');
+  await b.goto(BASE + '/workspace');
+  await b.waitFor(`document.querySelector('[data-section=sector-switch] [data-sector=real_estate]')`, 15000);
+  await b.click('[data-section=sector-switch] [data-sector=real_estate]');
+  await b.waitFor(`!!document.querySelector('[data-action=studio] [data-studio="${SLUG}"]')`, 15000);
+  await b.click(`[data-action=studio] [data-studio="${SLUG}"]`);
+  await b.click('[data-action=new-brief]');
+  await b.waitFor(`location.pathname === '/brief' && document.querySelector('[data-action=send-brief]')`, 15000);
   await b.fill('.mk-composer textarea', MESSAGE);
   await b.click('[data-action=send-brief]');
   await b.waitFor(`document.querySelector('[data-section=needs-board]')`, 15000);
@@ -91,6 +113,37 @@ await scenario('real estate: brief, impact card, office approval, PDF', 9346, as
   await b.evaluate(`window.print = () => {}`);
   await b.waitFor(`document.querySelector('.mk-print .mk-house-print .mk-elev') && document.querySelector('.mk-board-sources[open]')`, 15000);
   expect(await b.evaluate(`document.querySelectorAll('.mk-print .mk-house-print-plan').length`) === 3, 'the PDF has the front elevation, a plan per floor and every source line open');
+
+  // The office's own pages: it adds a villa to its work, then ends the client's access after approval.
+  const clientAuth = await b.evaluate(`localStorage.getItem('mudrik.auth')`);
+  const officeAuth = (await api('/auth/login', {method: 'POST', body: {email: EMAIL, password: 'villa-office-pass'}})).body;
+  await b.evaluate(`localStorage.setItem('mudrik.auth', ${JSON.stringify(JSON.stringify(officeAuth))})`);
+  await b.goto(BASE + '/company/works');
+  await b.waitFor(`document.querySelector('[data-action=add-work]')`, 15000);
+  await b.click('[data-action=add-work]');
+  await b.waitFor(`document.querySelector('[data-section=work-form] input[name=title]')`);
+  await b.fill('[data-section=work-form] input[name=title]', 'فلة الاختبار');
+  await b.fill('[data-section=work-form] input[name=built]', '520');
+  await b.click('[data-section=work-form] input[name=style][value=najdi]');
+  await b.click('[data-action=save-work]');
+  await b.waitFor(`document.querySelector('[data-section=works] .mk-work[data-style=najdi]')`, 15000);
+  expect(true, 'the office adds a Najdi villa to its work');
+  await b.goto(BASE + `/start/${SLUG}`);
+  await b.waitFor(`document.querySelector('[data-section=studio-works] .mk-work')`, 15000);
+  expect(true, 'clients see the office work on its link page');
+
+  await b.goto(BASE + '/company/clients');
+  await b.waitFor(`document.querySelector('.mk-client [data-action=end-access]')`, 15000);
+  expect(await b.evaluate(`document.querySelector('.mk-client .mk-client-projects li').dataset.status`) === 'approved', 'the client is listed with the approved brief');
+  await b.click('.mk-client [data-action=end-access]');
+  await b.waitFor(`document.querySelector('[data-action=confirm-end]')`);
+  await b.click('[data-action=confirm-end]');
+  await b.waitFor(`document.querySelector('[data-tab=ended] .mk-count')?.textContent === '1'`, 15000);
+  expect(true, 'the office ends the client access after approval');
+  await b.evaluate(`localStorage.setItem('mudrik.auth', ${JSON.stringify(clientAuth)})`);
+  await b.goto(BASE + `/brief?id=${id}`);
+  await b.waitFor(`document.querySelector('[data-section=access-ended]')`, 15000);
+  expect(true, 'the client still sees the brief, marked closed for changes');
 });
 
 function location_brief(search) { return '/brief' + search; }
