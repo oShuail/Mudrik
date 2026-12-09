@@ -30,7 +30,7 @@ export function themeVars(spec: AppSpec): CSSProperties {
     '--p-card': dark ? 'rgba(255,255,255,0.07)' : '#FFFFFF',
     '--p-surface': dark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.92)',
     '--p-radius': `${t.radius ?? 14}px`,
-    '--p-gap': t.density === 'compact' ? '10px' : '16px',
+    '--p-gap': t.density === 'compact' ? '10px' : '14px',
     '--p-font': FONT_STACK[t.font ?? 'default'] ?? FONT_STACK.default,
   } as CSSProperties;
 }
@@ -103,7 +103,7 @@ export default function Prototype({spec, editMode = false, selectedId = null, on
     <nav className={`p-tabs p-tabs-${spec.theme?.nav === 'top_tabs' ? 'top' : 'bottom'}`}>
       {tabs.map(id => (
         <button key={id} type="button" aria-current={id === screen?.id} onClick={() => go(id)}>
-          <PIcon name={iconForScreen(id, screenTitles[id])} size={22} /><span>{screenTitles[id]}</span></button>
+          <PIcon name={iconForScreen(id, screenTitles[id])} size={21} /><span>{screenTitles[id]}</span></button>
       ))}
     </nav>
   );
