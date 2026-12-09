@@ -14,11 +14,11 @@ import {GUIDE_TEXT} from '../../lib/guideText';
 import Icon from '../../components/platform/Icon';
 import {Dots} from '../../components/platform/Loading';
 import {appName} from '../../components/platform/PageParts';
-import {createIntakeSession, getMessages, getSession, listStudios, sendMessage, type LookDirection, type SessionView, type Studio,
+import {createIntakeSession, getMessages, getSession, listStudios, sendMessage, uploadReferences, type LookDirection, type SessionView, type Studio,
   type ThemeDetails} from '../../lib/api';
 import {BRIEF_PAGE, startBrief} from '../../lib/brief';
 import {BRIEF_TEXT} from '../../lib/briefText';
-import {PICKED_STUDIO, closeProject, currentProjectId, rememberProject} from '../../lib/projects';
+import {PICKED_STUDIO, currentProjectId, rememberProject} from '../../lib/projects';
 import type {AppSpec} from '../../lib/contracts';
 import {isFromPreview, type ToPreview} from '../../lib/previewBridge';
 import {useShellLang} from '../../lib/usePlatformLang';
@@ -136,6 +136,28 @@ export default function Workspace() {
     } catch (e) { say(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   };
 
+  // Pull the session as the server has it now (the reply may have been lost on the way, or took long).
+  const syncFromServer = useCallback(async (id: string) => {
+    const view = await getSession(id);
+    if (activeSession.current !== id) return null;
+    setSession(x => (x ? {...x, state: view.state} : x));
+    setSpec(view.spec); setVersion(view.version); setPending(view.pending ?? null);
+    const {messages} = await getMessages(id);
+    if (activeSession.current !== id) return null;
+    setLog(messages.map(m => ({who: m.role === 'client' ? 'you' : 'bot', text: m.text, route: m.route ?? undefined,
+                               choices: m.choices, directions: m.directions})));
+    return view;
+  }, []);
+  // While the first prototype is being built, check the server every few seconds so the stage never waits on a lost reply.
+  useEffect(() => {
+    if (!busy || spec || !session) return;
+    const id = session.id;
+    const timer = setInterval(() => { syncFromServer(id).then(v => { if (v?.spec) setBusy(false); }).catch(() => {}); }, 4000);
+    return () => clearInterval(timer);
+  }, [busy, spec, session, syncFromServer]);
+  // The first prototype arrived: leave the questions and the chat drawer, show the stage.
+  useEffect(() => { if (spec) setDrawer(false); }, [spec === null]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const send = async (typed?: string) => {
     const text = (typed ?? chat).trim();
     if (!session || !text) return;
@@ -147,13 +169,16 @@ export default function Workspace() {
       setPending(r.pending ?? null);
       setLog(l => [...l, {who: 'bot', text: r.reply, route: r.route, choices: r.choices, directions: r.directions}]);
       setNote({text: ''}); if (typed === undefined) setChat('');
-    } catch (err) { say(err instanceof Error ? err.message : String(err)); } finally { setBusy(false); }
+    } catch (err) {
+      // The server may have finished anyway (a long build, a dropped connection): show what it has before giving up.
+      const synced = await syncFromServer(session.id).catch(() => null);
+      if (!synced) say(err instanceof Error ? err.message : String(err));
+    } finally { setBusy(false); }
   };
   const canChat = !!session && OPEN.has(session.state) && !pending;
   const lastBot = log.reduce((at, line, i) => (line.who === 'bot' ? i : at), -1);
 
   const name = appName(spec);
-  const newProject = () => { closeProject(); window.location.assign('/workspace'); };
   const last = lastBot >= 0 ? log[lastBot] : null;
   const jump = (screen: string) => setGoto(g => ({screen, n: (g?.n ?? 0) + 1}));
 
@@ -238,10 +263,39 @@ export default function Workspace() {
   }
 
   const company = session.studio?.name ?? null;
-  const asking = !!last && canChat && !!last.choices?.length && !spec;
+  // Any question from the assistant before the first prototype is shown as the screen itself, so it can't be missed.
+  const asking = !!last && canChat && !spec && (!!last.choices?.length || last.route === 'clarification' || last.route === 'discovery');
   const drawerToggle = (
     <button type="button" className="mk-stage-tool" data-action="open-chat" aria-expanded={drawer} onClick={() => setDrawer(d => !d)}>
       <Icon name="chat" size={17} /><span>{st.chat}</span></button>
+  );
+  // The chat box inside the drawer: type a message, or attach 1 to 3 screenshots of an app whose look you like.
+  const ref = g.ref;
+  const canAttach = !busy && !pending && (version === null ? session.state === 'intake' || session.state === 'clarifying'
+    : session.state === 'editing');
+  const attachImages = async (list: File[]) => {
+    if (!list.length) return;
+    const bad = list.length > 3 ? ref.tooMany : list.some(x => !['image/png', 'image/jpeg', 'image/webp'].includes(x.type)) ? ref.badType
+      : list.some(x => x.size > 6 * 1024 * 1024) ? ref.tooBig : '';
+    if (bad) { setLog(l => [...l, {who: 'bot', text: bad}]); return say(bad); }
+    setBusy(true);
+    setLog(l => [...l, {who: 'you', text: ref.attached(list.length)}]);
+    try {
+      const view = await uploadReferences(session.id, version, list);
+      const note = version === null ? ref.saved(list.length) : ref.review;
+      setLog(l => [...l, {who: 'bot', text: note}]);
+      onChange(view, note);
+    } catch (err) {
+      const m = err instanceof Error ? err.message : String(err);
+      setLog(l => [...l, {who: 'bot', text: m}]); say(m);
+    } finally { setBusy(false); }
+  };
+  const attachButton = (
+    <label className="mk-stage-icon mk-stage-attach" aria-label={ref.attach} title={ref.attach} aria-disabled={!canAttach}>
+      <Icon name="plus" size={18} />
+      <input type="file" multiple hidden accept="image/png,image/jpeg,image/webp" disabled={!canAttach}
+        onChange={e => { const picked = Array.from(e.target.files ?? []); e.target.value = ''; void attachImages(picked); }} />
+    </label>
   );
   const drawerEl = (
     <Drawer open={drawer} onClose={() => setDrawer(false)} title={st.chat}>
@@ -252,7 +306,8 @@ export default function Workspace() {
         {version !== null && <span className="mk-badge"><bdi>v{version}</bdi></span>}
       </div>
       {logList}
-      <button type="button" className="mk-stage-chip" onClick={newProject} data-action="new-project"><Icon name="plus" size={15} />{g.start.newProject}</button>
+      {canChat && <Composer value={chat} onChange={setChat} onSend={() => void send()} busy={busy} action="send-chat-drawer" attach={attachButton}
+        placeholder={spec && selectedId ? w.editSelected(selectedId) : w.placeholder} />}
     </Drawer>
   );
 
@@ -264,9 +319,9 @@ export default function Workspace() {
         <StageBar name={name || D.kicker} company={company} sector="app_maker" state={session.state} actions={drawerToggle} />
         <div className="mk-stage-ask-grid">
           {asking ? (
-            <Ask kicker={w.routes.clarification} title={last!.text} foot={st.question.appAfter}>
-              {choices(last, true)}
-              <Composer value={chat} onChange={setChat} onSend={() => void send()} placeholder={st.question.orType} busy={busy} action="send-chat" />
+            <Ask kicker={w.routes.clarification} title={busy ? st.question.building : last!.text} foot={st.question.appAfter}>
+              {busy ? <AiLine busy /> : choices(last, true)}
+              <Composer value={chat} onChange={setChat} onSend={() => void send()} placeholder={last!.choices?.length ? st.question.orType : w.placeholder} busy={busy} action="send-chat" />
               <ReferenceUpload key={session.id} sessionId={session.id} version={null} onChange={onChange} onNote={say} />
             </Ask>
           ) : (
@@ -320,6 +375,20 @@ export default function Workspace() {
                 : <ImpactCard key={pending.id} sessionId={session.id} version={version} pending={pending} onChange={onChange} onNote={say} />}
             </div>
           )}
+        <Dock>
+          <AiLine text={busy ? undefined : last?.text} busy={busy}>{choices(last)}</AiLine>
+          {canChat && <Chips items={st.chipsApp} busy={busy} onPick={t => void send(t)} />}
+          <div className="mk-stage-dock-row">
+            {canChat ? (
+              <Composer value={chat} onChange={setChat} onSend={() => void send()} busy={busy} action="send-chat"
+                placeholder={selectedId ? w.editSelected(selectedId) : st.placeholderApp} />
+            ) : <p className="mk-stage-locked"><Icon name="layers" size={15} />{pending ? '' : st.locked}</p>}
+            {session.state !== 'declined' && (
+              <a className="mk-stage-cta" href="/proposal" data-action="next-step">{st.review}<Icon name="arrow" size={18} /></a>
+            )}
+          </div>
+          <p role="status" className="mk-ws-note">{note.text}</p>
+        </Dock>
         </section>
         <aside className="mk-stage-rail mk-stage-rail-end">
           <Estimate sessionId={session.id} version={version} />
@@ -336,20 +405,6 @@ export default function Workspace() {
           )}
         </aside>
       </div>
-      <Dock>
-        <AiLine text={busy ? undefined : last?.text} busy={busy}>{choices(last)}</AiLine>
-        {canChat && <Chips items={st.chipsApp} busy={busy} onPick={t => void send(t)} />}
-        <div className="mk-stage-dock-row">
-          {canChat ? (
-            <Composer value={chat} onChange={setChat} onSend={() => void send()} busy={busy} action="send-chat"
-              placeholder={selectedId ? w.editSelected(selectedId) : st.placeholderApp} />
-          ) : <p className="mk-stage-locked"><Icon name="layers" size={15} />{pending ? '' : st.locked}</p>}
-          {session.state !== 'declined' && (
-            <a className="mk-stage-cta" href="/proposal" data-action="next-step">{st.review}<Icon name="arrow" size={18} /></a>
-          )}
-        </div>
-        <p role="status" className="mk-ws-note">{note.text}</p>
-      </Dock>
       {drawerEl}
     </main>
   );

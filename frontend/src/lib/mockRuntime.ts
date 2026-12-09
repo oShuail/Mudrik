@@ -35,17 +35,17 @@ export const initialState = (): RuntimeState => ({
 // Runtime messages in both languages (shown as toasts).
 const MSG = {
   ar: {
-    phone: 'أدخل رقم جوال (تجريبي)', sent: (c: string) => `أرسلنا رمزاً تجريبياً: ${c}`,
-    otpBad: (c: string) => `الرمز غير صحيح. الرمز التجريبي ${c}`, signedIn: 'تم تسجيل الدخول (محاكاة)',
+    phone: 'أدخل رقم جوالك', sent: (c: string) => `أرسلنا لك رمز التحقق (جرّب ${c})`,
+    otpBad: (c: string) => `الرمز غير صحيح، جرّب ${c}`, signedIn: 'أهلاً بك',
     pick: 'اختر منتجاً أولاً', added: (n: string) => `أضيف ${n} للسلة`, empty: 'السلة فارغة',
-    removed: 'تمت الإزالة من السلة', review: 'راجع طلبك', paid: (t: number) => `تم الدفع (تجريبي) · ${t} ريال`,
+    removed: 'تمت الإزالة من السلة', review: 'راجع طلبك', paid: (t: number) => `تم الدفع بنجاح · ${t} ريال`,
     noOrder: 'لا يوجد طلب', ready: 'الطلب جاهز', updated: 'تحدّثت حالة الطلب', unknown: 'إجراء غير معروف',
   },
   en: {
-    phone: 'Enter a phone number (demo)', sent: (c: string) => `Demo code sent: ${c}`,
-    otpBad: (c: string) => `Wrong code. The demo code is ${c}`, signedIn: 'Signed in (simulated)',
+    phone: 'Enter your mobile number', sent: (c: string) => `We sent you a code (try ${c})`,
+    otpBad: (c: string) => `Wrong code, try ${c}`, signedIn: 'Welcome',
     pick: 'Choose an item first', added: (n: string) => `${n} added to cart`, empty: 'Your cart is empty',
-    removed: 'Removed from cart', review: 'Review your order', paid: (t: number) => `Paid (demo) · SAR ${t}`,
+    removed: 'Removed from cart', review: 'Review your order', paid: (t: number) => `Payment successful · SAR ${t}`,
     noOrder: 'No order yet', ready: 'Order is ready', updated: 'Order status updated', unknown: 'Unknown action',
   },
 };

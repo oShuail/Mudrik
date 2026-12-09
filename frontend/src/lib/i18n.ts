@@ -5,18 +5,22 @@ export type Lang = 'ar' | 'en';
 
 export const UI = {
   ar: {
-    banner: 'نموذج تجريبي. الأزرار والبيانات محاكاة.', toLang: 'English', back: 'رجوع',
-    image: 'صورة تجريبية', item: 'عنصر تجريبي', search: 'بحث', empty: 'لا يوجد شيء هنا',
-    cartEmpty: 'السلة فارغة', total: 'الإجمالي', payTitle: 'الدفع — تجريبي فقط', amount: 'المبلغ',
-    payNote: 'لا يتم جمع أي بيانات دفع حقيقية. الدفع ينجح دائماً في النموذج.', demoOrder: 'طلب تجريبي',
-    demo: 'تجريبي', map: 'خريطة ثابتة (محاكاة)', steps: ['استلمنا طلبك', 'يتم التحضير', 'جاهز'],
+    toLang: 'English', back: 'رجوع',
+    image: 'صورة', item: 'منتج', search: 'ابحث عن شي يعجبك', empty: 'لا يوجد شيء هنا',
+    cartEmpty: 'سلتك فاضية', total: 'الإجمالي', payTitle: 'طريقة الدفع', amount: 'المبلغ المستحق',
+    demoOrder: 'طلب رقم',
+    map: 'موقع الفرع', steps: ['استلمنا طلبك', 'يتم التحضير', 'جاهز'],
+    popular: 'الأكثر طلباً', servicesHead: 'خدماتنا', featured: 'عروض مميزة', all: 'الكل',
+    qty: 'الكمية', pickDay: 'اختر اليوم', pickTime: 'اختر الوقت',
   },
   en: {
-    banner: 'Prototype. Buttons and data are simulated.', toLang: 'العربية', back: 'Back',
-    image: 'Sample image', item: 'Sample item', search: 'Search', empty: 'Nothing here yet',
-    cartEmpty: 'Your cart is empty', total: 'Total', payTitle: 'Payment (demo only)', amount: 'Amount',
-    payNote: 'No real payment details are collected. Payment always succeeds in the prototype.', demoOrder: 'Demo order',
-    demo: 'demo', map: 'Static map (simulated)', steps: ['Order received', 'Preparing', 'Ready'],
+    toLang: 'العربية', back: 'Back',
+    image: 'Image', item: 'Item', search: 'Search for something you like', empty: 'Nothing here yet',
+    cartEmpty: 'Your cart is empty', total: 'Total', payTitle: 'Payment method', amount: 'Amount due',
+    demoOrder: 'Order',
+    map: 'Branch location', steps: ['Order received', 'Preparing', 'Ready'],
+    popular: 'Popular', servicesHead: 'Our services', featured: 'Featured', all: 'All',
+    qty: 'Quantity', pickDay: 'Pick a day', pickTime: 'Pick a time',
   },
 } as const;
 

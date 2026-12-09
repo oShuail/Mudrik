@@ -98,11 +98,11 @@
 .mk-stage-edit :is(.edit-panel,.mk-card){background:transparent;border:0;padding:0;box-shadow:none}
 
 /* ---- the dock: the AI's last word, quick chips, the composer, the next step -------------------------- */
-.mk-stage-dock{position:sticky;inset-block-end:0;z-index:20;margin-inline:auto;inline-size:min(880px,100%);display:flex;flex-direction:column;gap:10px;
-  padding:14px 16px 12px;margin-block-start:auto;border-radius:22px 22px 0 0;background:rgba(30,38,54,.92);backdrop-filter:blur(16px);
-  border:1px solid var(--mk-line);border-block-end:0;box-shadow:0 -24px 50px -30px rgba(0,0,0,.8)}
-.mk-stage-dock-row{display:flex;align-items:center;gap:10px}
-.mk-stage-dock-row>.mk-stage-composer{flex:1}
+.mk-stage-dock{position:relative;z-index:6;inline-size:min(430px,100%);display:flex;flex-direction:column;gap:10px;
+  padding:14px 14px 12px;border-radius:22px;background:rgba(30,38,54,.92);
+  border:1px solid var(--mk-line);box-shadow:0 20px 40px -26px rgba(0,0,0,.8)}
+.mk-stage-dock-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.mk-stage-dock-row>.mk-stage-cta{inline-size:100%;justify-content:center}
+.mk-stage-dock-row>.mk-stage-composer{flex:1 1 100%}
 .mk-stage-dock .mk-ws-note{min-block-size:0;font-size:.78rem}
 .mk-stage-dock .mk-ws-note:empty{display:none}
 .mk-stage-locked{flex:1;display:flex;align-items:center;gap:8px;font-size:.84rem;color:var(--mk-text-2)}
@@ -253,7 +253,7 @@
   .mk-stage-ghost{display:none}
   .mk-stage-kinds{grid-template-columns:1fr 1fr}
   .mk .mk-stage-kind{min-block-size:0;padding:16px}
-  .mk-stage-dock{border-radius:20px 20px 0 0;padding:12px 12px 10px;margin-inline:-12px;inline-size:calc(100% + 24px)}
+  .mk-stage-dock{padding:12px 12px 10px;inline-size:100%}
   .mk-stage-dock-row{flex-wrap:wrap}
   .mk-stage-dock-row>.mk-stage-cta{inline-size:100%}
   .mk-stage-ai-body>p{-webkit-line-clamp:2}
@@ -272,3 +272,5 @@
 .mk-stage-home .mk-stage-kinds{max-inline-size:640px}
 .mk-stage-theme .mk-project,.mk-stage-theme .mk-search,.mk-stage-theme .mk-tabs button{background:rgba(30,38,54,.85);border-color:var(--mk-line)}
 .mk-stage-theme .mk-project[data-current=true]{border-color:var(--st-gold)}
+.mk .mk-stage-attach{cursor:pointer;flex:none;align-self:center}
+.mk .mk-stage-attach[aria-disabled=true]{opacity:.4;cursor:not-allowed}

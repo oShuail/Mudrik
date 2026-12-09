@@ -255,6 +255,20 @@ function Brief() {
               </div>
             </div>
           )}
+        <Dock>
+          <AiLine text={busy ? undefined : lastAssistant?.text} busy={busy && (doing === 'send' || doing === 'option')}>{options(lastAssistant)}</AiLine>
+          {editing && !pending && <Chips items={st.chipsVilla} busy={busy} onPick={t => void say(t)} />}
+          <div className="mk-stage-dock-row">
+            {drawer !== 'chat' && composer(st.placeholderVilla)}
+            {!canType && <p className="mk-stage-locked"><Icon name="layers" size={15} />{pending ? '' : view.state === 'submitted' ? st.locked : ''}</p>}
+            {view.state === 'approved' && (
+              <a className="mk-stage-cta" href={`/brief/print?id=${encodeURIComponent(view.id)}`} target="_blank" rel="noreferrer"><Icon name="download" size={17} />{b.print}</a>
+            )}
+            {sub?.decision && view.state !== 'approved' && view.state !== 'editing' && (
+              <button type="button" className="mk-stage-cta mk-stage-cta-ghost" onClick={() => flash('office-answer')}>{b.officeAnswer}</button>
+            )}
+          </div>
+        </Dock>
         </section>
 
         <aside className="mk-stage-rail mk-stage-rail-end">
@@ -329,20 +343,6 @@ function Brief() {
         </aside>
       </div>
 
-      <Dock>
-        <AiLine text={busy ? undefined : lastAssistant?.text} busy={busy && (doing === 'send' || doing === 'option')}>{options(lastAssistant)}</AiLine>
-        {editing && !pending && <Chips items={st.chipsVilla} busy={busy} onPick={t => void say(t)} />}
-        <div className="mk-stage-dock-row">
-          {drawer !== 'chat' && composer(st.placeholderVilla)}
-          {!canType && <p className="mk-stage-locked"><Icon name="layers" size={15} />{pending ? '' : view.state === 'submitted' ? st.locked : ''}</p>}
-          {view.state === 'approved' && (
-            <a className="mk-stage-cta" href={`/brief/print?id=${encodeURIComponent(view.id)}`} target="_blank" rel="noreferrer"><Icon name="download" size={17} />{b.print}</a>
-          )}
-          {sub?.decision && view.state !== 'approved' && view.state !== 'editing' && (
-            <button type="button" className="mk-stage-cta mk-stage-cta-ghost" onClick={() => flash('office-answer')}>{b.officeAnswer}</button>
-          )}
-        </div>
-      </Dock>
       {drawers}
     </main>
   );

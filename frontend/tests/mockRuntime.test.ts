@@ -23,10 +23,10 @@ test('plan 3.5 "any phone number works": no Saudi format check', () => {
 
 test('runtime messages follow the language toggle', () => {
   const en = {...initialState(), lang: 'en' as const};
-  assert.equal(login(en).message, 'Enter a phone number (demo)');
+  assert.equal(login(en).message, 'Enter your mobile number');
   const r = addToCart({...en, current: {...latte, name_en: 'Latte'}}, null);
   assert.equal(r.message, 'Latte added to cart');
-  assert.match(pay(r.state).message, /^Paid \(demo\) · SAR 16$/);
+  assert.match(pay(r.state).message, /^Payment successful · SAR 16$/);
 });
 
 test('payment never declines a real order; an empty cart is refused at checkout and pay', () => {

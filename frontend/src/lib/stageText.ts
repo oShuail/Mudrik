@@ -25,7 +25,7 @@ const ar = {
   },
   question: {
     kicker: (i: number, n: number) => `سؤال ${i} من ${n}`, orType: 'أو اكتبها بكلامك…', next: 'التالي', back: 'السابق',
-    finish: 'جهّز الكراسة', skip: 'تخطّ', after: 'بعد آخر سؤال نجهز لك الكراسة والتصور لحالها.', appAfter: 'بعد الأسئلة نجهز أول نسخة لحالها.',
+    finish: 'جهّز الكراسة', skip: 'تخطّ', after: 'بعد آخر سؤال نجهز لك الكراسة والتصور لحالها.', appAfter: 'بعد الأسئلة نجهز أول نسخة لحالها.', building: 'لحظات، نراجع إجابتك ونجهز اللي بعدها',
   },
   slots: {
     land_area: {q: 'كم مساحة الأرض؟', hint: 'وأطوالها إذا تعرفها', area: 'المساحة (م²)', w: 'الواجهة (م)', d: 'العمق (م)'},
@@ -67,7 +67,7 @@ const en: StageText = {
   },
   question: {
     kicker: (i: number, n: number) => `Question ${i} of ${n}`, orType: 'Or type it in your words…', next: 'Next', back: 'Back',
-    finish: 'Prepare the brief', skip: 'Skip', after: 'After the last question we prepare the brief and the preview.', appAfter: 'After the questions we build the first version.',
+    finish: 'Prepare the brief', skip: 'Skip', after: 'After the last question we prepare the brief and the preview.', appAfter: 'After the questions we build the first version.', building: 'One moment, reading your answer and preparing what is next',
   },
   slots: {
     land_area: {q: 'What is the plot area?', hint: 'And its dimensions if you know them', area: 'Area (m²)', w: 'Frontage (m)', d: 'Depth (m)'},
