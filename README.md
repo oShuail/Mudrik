@@ -1,5 +1,5 @@
 # Mudrik | مدرك — capstone starter
-Mudrik lets small studios and their clients agree on an app through a simulated, clickable prototype before real development. The JSON App Spec is the single source of truth. This is a **starter scaffold**, not a completed MVP: the runnable API uses memory and a coffee fixture; frontend includes a basic three-screen fixture, and ML modules/notebooks are intentionally unfinished. No trained weights, datasets, real auth, persistence, live LLM or actual estimates are included. Local only until security and deployment tasks are finished.
+Mudrik lets small studios and their clients agree on an app through a simulated, clickable prototype before real development. The JSON App Spec is the single source of truth. This is a **starter scaffold**, not a completed MVP: the runnable API uses memory and a coffee fixture; frontend includes a basic three-screen fixture, and ML modules/notebooks are intentionally unfinished. No trained weights, datasets, real auth, persistence, live LLM or actual estimates are included. Local only until security and deployment tasks are finished. 
 
 ## The problem
 **Mudrik lets a small app studio and its client agree on the app through a clickable prototype, linked to what the studio actually builds and what it costs, before anyone writes code.**
